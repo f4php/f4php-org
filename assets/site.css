@@ -199,6 +199,9 @@ pre code { font: .88rem/1.64 var(--mono); }
 .recipe-level p { max-width: 68ch; }
 .recipe-level .code-block + p { margin-top: .85rem; }
 .recipe-level p code, .recipe-reference code, .prerequisites code { color: #722e1e; background: var(--tint); border-radius: .18rem; padding: .08em .23em; font: .87em var(--mono); overflow-wrap: anywhere; }
+.recipe-figure { margin: 1rem 0 0; }
+.recipe-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: .42rem; }
+.recipe-figure figcaption { margin-top: .4rem; color: var(--muted); font-size: .9rem; line-height: 1.45; }
 .recipe-reference { width: 100%; margin-top: .9rem; border-collapse: collapse; font-size: .94rem; }
 .recipe-reference :is(th, td) { padding: .6rem .5rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .recipe-reference th:first-child { width: 40%; }

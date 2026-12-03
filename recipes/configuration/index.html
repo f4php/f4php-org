@@ -47,6 +47,7 @@
             <li><a href="../before-middleware/">Run before middleware</a></li>
             <li><a href="../after-middleware/">Run after middleware</a></li>
             <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../debugger/">Inspect a request with the debugger</a></li>
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
@@ -88,6 +89,7 @@ $pageSize = Config::PROJECTS_PAGE_SIZE;</code></pre>
 </div>
       <p>PHP class constants are immutable. Once the bootstrap loads <code>F4\Config</code>, application code reads the same values throughout execution. Keep request inputs and user preferences in request or application state.</p>
       <p>To use <code>templates/index.pug</code> as the default page template, declare <code>public const string DEFAULT_TEMPLATE = 'index.pug';</code> in the active configuration. A route can choose another template with <code>setTemplate()</code>.</p>
+      <p>Enable <code>DEBUG_MODE</code> in your local configuration to <a href="../debugger/#basic">open F4’s built-in debugger</a>.</p>
     </section>
     <section class="recipe-level" id="advanced">
       <span class="level-label">Advanced</span>

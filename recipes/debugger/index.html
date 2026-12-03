@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>Inspect a request with the debugger | f4php recipes</title>
+  <meta name="description" content="Open F4’s built-in debugger to inspect a response, log application values, and trace the SQL and timing of a request.">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script type="module" src="../../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../../"><img src="../../assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="../../#recipes" class="is-active">Recipes</a>
+        <a href="../../#packages">Packages</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main class="wrap recipe-page" id="main">
+    <aside class="contents">
+      <nav class="page-contents" aria-label="On this page">
+        <p class="contents-title">On this page</p>
+        <ul>
+          <li><a href="#basic">Basic</a></li>
+          <li><a href="#advanced">Advanced</a></li>
+          <li><a href="#sophisticated">Sophisticated</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Recipe index">
+        <p class="contents-title">Recipe index</p>
+        <ul>
+            <li><a href="../configuration/">Define app-wide configuration</a></li>
+            <li><a href="../modules/">Register an application module</a></li>
+            <li><a href="../routes/">Declare a route in one place</a></li>
+            <li><a href="../url-validation/">Validate URL path parameters</a></li>
+            <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
+            <li><a href="../url-validation/">Validate URL path parameters</a></li>
+        <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
+        <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../route-groups/">Group related routes</a></li>
+            <li><a href="../before-middleware/">Run before middleware</a></li>
+            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../debugger/" aria-current="page">Inspect a request with the debugger</a></li>
+            <li><a href="../pagination/">Filter and paginate a list</a></li>
+            <li><a href="../compose-queries/">Compose SQL queries</a></li>
+            <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
+            <li><a href="../vue/">Add Vue to a PHP page</a></li>
+        </ul>
+      </nav>
+    </aside>
+    <article>
+      <header class="recipe-intro">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>F4 Framework</span></nav>
+        <h1>Inspect a request with the debugger</h1>
+        <p class="lede">Open F4’s built-in debugger to inspect a response, log application values, and trace the SQL and timing of a request.</p>
+        <p class="prerequisites">Use a local F4 app with its Vite assets available. Run <code>npm run dev</code> in the F4 app, or build its assets with <code>npm run build</code> and serve the app through PHP.</p>
+        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
+      </header>
+    <section class="recipe-level" id="basic">
+      <span class="level-label">Basic</span>
+      <h2>Enable and open the debugger</h2>
+      <p><strong><code>DEBUG_MODE</code> must be enabled in the active <a href="../configuration/">F4 configuration</a>.</strong> Enable it locally. Keep production debug mode off because the debugger can expose request data, SQL, and implementation details.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Active F4\Config class · local configuration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>public const bool DEBUG_MODE = true;</code></pre>
+</div>
+      <p>Append <code>+debug</code>, the default debug suffix, after the path and any <a href="../response-formats/">format suffix</a>, before the query string. Try it on an existing route or use the Projects endpoint below.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Request URLs</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>/projects.json?offset=1
+/projects.json+debug?offset=1</code></pre>
+</div>
+      <p>F4 runs the request and opens the debugger as an HTML page. Use <strong>Response</strong> to see what the original request produced, including the status, headers, and body. The screenshots use three synthetic public project records.</p>
+      <figure class="recipe-figure">
+        <img src="../../assets/debugger-response.webp" width="1800" height="825" loading="lazy" decoding="async" alt="F4 debugger Response tab with Body selected, showing HTTP 200 and a JSON page of two sample projects.">
+        <figcaption>Response → Body shows the JSON returned by the sample Projects request.</figcaption>
+      </figure>
+    </section>
+    <section class="recipe-level" id="advanced">
+      <span class="level-label">Advanced</span>
+      <h2>Inspect the route and log a value</h2>
+      <p>Use <strong>Request</strong> for the incoming parameters and <strong>Route</strong> for the matched handler, validated arguments, and middleware that ran. When you need an intermediate value, add a labeled <code>$f4-&gt;log()</code> call and inspect <strong>Log</strong>.</p>
+      <p>This example uses the <a href="../relations/">Projects entity</a> and the <a href="../../examples/projects.sql" download>example schema</a>. Register it in <code>Config::MODULES</code> using the <a href="../modules/#basic">module recipe</a>. The call logs the offset after validation and the number of rows fetched.</p>
+<div class="code-block">
+  <div class="code-bar"><span>src/App/Projects/ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>&lt;?php
+namespace App\Projects;
+
+use F4\Core\{CoreApiInterface, Route};
+use F4\Core\Validator\{CastInt, Min};
+use F4\ModuleInterface;
+
+final class ProjectsModule implements ModuleInterface
+{
+    public const int DEFAULT_LIMIT = 20;
+
+    public function __construct(CoreApiInterface &amp;$f4)
+    {
+        $f4-&gt;addRoute(Route::get('/projects.json', function (
+            #[CastInt, Min(0)] int $offset = 0,
+        ) use ($f4): array {
+            $filter = ['isPublic' =&gt; true];
+            $projects = Projects::fetch(['projectUUID', 'code'])
+                -&gt;matching($filter)
+                -&gt;sortedBy(['code' =&gt; 'asc', 'projectUUID' =&gt; 'asc'])
+                -&gt;limitedTo(self::DEFAULT_LIMIT, $offset)
+                -&gt;asTable();
+
+            $f4-&gt;log([
+                'offset' =&gt; $offset,
+                'returned' =&gt; count($projects),
+            ], 'Projects page');
+
+            return [
+                'projects' =&gt; $projects,
+                'total' =&gt; (int) Projects::count()-&gt;matching($filter)-&gt;asValue(),
+            ];
+        }));
+    }
+}</code></pre>
+</div>
+      <figure class="recipe-figure">
+        <img src="../../assets/debugger-log.webp" width="1800" height="417" loading="lazy" decoding="async" alt="F4 debugger Log tab showing the Projects page entry with offset 1 and two returned rows.">
+        <figcaption>The Log tab shows the labeled value passed to <code>$f4-&gt;log()</code>.</figcaption>
+      </figure>
+    </section>
+    <section class="recipe-level" id="sophisticated">
+      <span class="level-label">Sophisticated</span>
+      <h2>Trace SQL and request timing</h2>
+      <p>F4 captures SQL while debug mode and <code>DEBUG_DB_QUERIES</code> are enabled. Query capture is on by default. Set it in your local configuration if your app overrides it.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Active F4\Config class · SQL capture</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>public const bool DEBUG_DB_QUERIES = true;</code></pre>
+</div>
+      <p>Open <strong>Queries</strong> for <code>/projects.json+debug?offset=1</code>. Check that the page query carries the offset and that the count uses the same filter. Use <strong>Profiler</strong> to compare query execution with route setup and response rendering.</p>
+      <figure class="recipe-figure">
+        <img src="../../assets/debugger-queries.webp" width="1800" height="383" loading="lazy" decoding="async" alt="F4 debugger Queries tab showing a PostgreSQL SELECT with LIMIT 20 OFFSET 1 and a separate COUNT query.">
+        <figcaption>Queries lists the page query and total count in execution order.</figcaption>
+      </figure>
+      <figure class="recipe-figure">
+        <img src="../../assets/debugger-profiler.webp" width="1800" height="968" loading="lazy" decoding="async" alt="F4 debugger Profiler tab showing request setup, route matching, both SQL queries, and response rendering on a timeline.">
+        <figcaption>Profiler shows where this request spent its time, including both database calls.</figcaption>
+      </figure>
+    </section>
+    <section class="recipe-resources" id="references">
+      <h2>References</h2>
+      <ul>
+        <li><a href="https://github.com/f4php/framework/blob/main/src/F4/Core/Debugger.php">Debugger capture and logging</a></li>
+        <li><a href="https://github.com/f4php/framework/blob/main/src/F4/AbstractConfig.php">Debugger configuration defaults</a></li>
+        <li><a href="../configuration/">Define app-wide configuration</a></li>
+        <li><a href="../pagination/">Filter and paginate a list</a></li>
+      </ul>
+    </section>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="../../#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
+</body>
+</html>

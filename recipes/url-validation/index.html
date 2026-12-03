@@ -48,6 +48,7 @@
             <li><a href="../before-middleware/">Run before middleware</a></li>
             <li><a href="../after-middleware/">Run after middleware</a></li>
             <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../debugger/">Inspect a request with the debugger</a></li>
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
@@ -66,8 +67,8 @@
       </header>
     <section class="recipe-level" id="basic">
       <span class="level-label">Basic</span>
-      <h2>Require a UUID-shaped project path</h2>
-      <p>Name the capture after the handler parameter. With <code>uuid4</code>, the router checks the version and variant before it runs the handler. Use the <a href="../relations/">Projects entity</a> for the lookup.</p>
+      <h2>Match a versioned project UUID</h2>
+      <p>Name the capture after the handler parameter. The example data uses version 4 UUIDs, so this route uses <code>uuid4</code>. For an app that uses version 7 IDs, use <code>{projectUUID:uuid7}</code>. F4 supports <code>uuid1</code> through <code>uuid8</code> and checks the requested version and variant before the handler runs. Use the <a href="../relations/">Projects entity</a> for the lookup.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · imports and registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
   <pre tabindex="0"><code>use F4\Core\Exception\HttpException;
@@ -148,8 +149,8 @@ $f4-&gt;addRoute(
           <tr><th scope="row"><code>string</code></th><td>One nonempty segment. The handler receives a string.</td></tr>
           <tr><th scope="row"><code>int</code></th><td>An optionally signed sequence of digits, cast to PHP <code>int</code>.</td></tr>
           <tr><th scope="row"><code>float</code></th><td>An optionally signed number with digits before the decimal point and an optional fractional part, cast to PHP <code>float</code>.</td></tr>
-          <tr><th scope="row"><code>uuid</code></th><td>A hyphenated UUID-shaped string. Any version nibble is accepted.</td></tr>
-          <tr><th scope="row"><code>uuid4</code></th><td>A UUID string with the version 4 and variant bits checked.</td></tr>
+          <tr><th scope="row"><code>uuid</code></th><td>A hyphenated UUID-shaped string. This checks the hexadecimal groups and hyphens only.</td></tr>
+          <tr><th scope="row"><code>uuid1</code>, <code>uuid2</code>, <code>uuid3</code>, <code>uuid4</code>, <code>uuid5</code>, <code>uuid6</code>, <code>uuid7</code>, <code>uuid8</code></th><td>A UUID string with the specified version and the variant bits checked.</td></tr>
           <tr><th scope="row"><code>regexp(pattern)</code></th><td>A custom PCRE fragment without delimiters. The handler receives the whole capture as a string.</td></tr>
           <tr><th scope="row"><code>any</code></th><td>A nonempty capture that can span multiple path segments.</td></tr>
           <tr><th scope="row"><code>bool</code></th><td>The current implementation matches one character from <code>[true|false]</code>, so accepted values become <code>false</code>. For full boolean words, use <code>regexp(true|false)</code> and compare the captured string.</td></tr>

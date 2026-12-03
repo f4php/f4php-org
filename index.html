@@ -140,6 +140,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
             <li><a href="recipes/before-middleware/">Run before middleware</a></li>
             <li><a href="recipes/after-middleware/">Run after middleware</a></li>
             <li><a href="recipes/exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="recipes/debugger/">Inspect a request with the debugger</a></li>
             <li><a href="recipes/pagination/">Filter and paginate a list</a></li>
             <li><a href="recipes/compose-queries/">Compose SQL queries</a></li>
             <li><a href="recipes/relations/">Define and load relations</a></li>
@@ -180,7 +181,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
               <p>Keep the request inputs, query, response policy, and Pug template together in a project directory route.</p>
             </a>
           </article>
-          <article class="recipe-card" data-recipe="URL path parameters route filters typed placeholders regex regexp int float bool string any UUID uuid4">
+          <article class="recipe-card" data-recipe="URL path parameters route filters typed placeholders regex regexp int float bool string any UUID uuid1 uuid2 uuid3 uuid4 uuid5 uuid6 uuid7 uuid8">
             <a href="recipes/url-validation/">
               <span class="package-label">F4 Framework</span>
               <h3>Validate URL path parameters</h3>
@@ -227,6 +228,13 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
               <span class="package-label">F4 Framework</span>
               <h3>Handle exceptions with on()</h3>
               <p>Turn exceptions raised during routing into responses at the route, group, or app level.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="debug debugger debug mode DEBUG_MODE DEBUG_DB_QUERIES +debug log SQL queries profiler request response screenshots">
+            <a href="recipes/debugger/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Inspect a request with the debugger</h3>
+              <p>Open F4’s built-in debugger to inspect a response, log application values, and trace the SQL and timing of a request.</p>
             </a>
           </article>
           <article class="recipe-card" data-recipe="search where offset page limit pagination cursor keyset ILIKE conditions count order by projects">
