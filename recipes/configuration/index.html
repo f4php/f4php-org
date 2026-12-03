@@ -52,6 +52,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -67,8 +69,8 @@
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
       </header>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Declare and read a constant</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Declare and read a constant</h2>
       <p>The active environment file defines <code>F4\Config</code> and extends <code>F4\AbstractConfig</code>. Override framework settings with constants of the same type, and add your own constants for values shared across the app.</p>
 <div class="code-block">
   <div class="code-bar"><span>config/local.php · excerpt</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -94,8 +96,8 @@ $pageSize = Config::PROJECTS_PAGE_SIZE;</code></pre>
       <p>Enable <code>DEBUG_MODE</code> in your local configuration to <a href="../debugger/#basic">open F4’s built-in debugger</a>.</p>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Select a file for each environment</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Select a file for each environment</h2>
       <p>Map environment names to configuration files under <code>extra.f4.environments</code> in <code>composer.json</code>. Each file defines the same <code>F4\Config</code> class with values for that environment. Include any app constants its modules use.</p>
 <div class="code-block">
   <div class="code-bar"><span>composer.json · excerpt</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -117,8 +119,8 @@ $pageSize = Config::PROJECTS_PAGE_SIZE;</code></pre>
       <p>Set <code>F4_ENVIRONMENT=production</code> in the PHP process environment to select production. The starter tries the named environment then <code>default</code>. When the variable is unset, it tries <code>local</code> then <code>default</code>. It loads the first mapped file that exists.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Generate a deployment config</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Generate a deployment config</h2>
       <p>For values supplied at deploy time, add an environment named <code>production-template</code> in <code>composer.json</code> and point it to <code>config/production-template.php</code>. Keep your production settings in that file and annotate the constants you want to populate from the build environment.</p>
 <div class="code-block">
   <div class="code-bar"><span>config/production-template.php · excerpt</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -142,11 +144,11 @@ class Config extends AbstractConfig
 <div class="code-block">
   <div class="code-bar"><span>Generate the file on the deployment host</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
   <pre tabindex="0"><code>config=$(mktemp config/production.XXXXXX)
-composer run create-config -- production-template &gt; "$config" &amp;&amp;
+composer run create-config -- production-template --keep-sensitive-data &gt; "$config" &amp;&amp;
     php -l "$config" &amp;&amp;
     mv "$config" config/production.php</code></pre>
 </div>
-      <p>Run this in the deployed checkout with <code>F4_DB_PASSWORD</code> supplied to the command. The generator resolves the attribute and writes the value as a PHP constant. At runtime the app loads the generated <code>production</code> config. The file contains the resolved password. Keep it outside the web root and out of Git, and give the PHP service account read access.</p>
+      <p>Run this in the deployed checkout with <code>F4_DB_PASSWORD</code> supplied to the command. The generator resolves the attribute and writes the value as a PHP constant. Without <code>--keep-sensitive-data</code>, it replaces every <code>#[SensitiveParameter]</code> value with an empty string. At runtime the app loads the generated <code>production</code> config. The file contains the resolved password. Keep it outside the web root and out of Git, and give the PHP service account read access.</p>
     </section>
     <section class="recipe-resources" id="references">
       <h2>References</h2>

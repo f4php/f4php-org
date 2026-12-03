@@ -53,6 +53,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -74,8 +76,8 @@
       <p>An early response returned by route <code>before()</code> skips the route’s <code>after()</code>. An exception skips the remaining after callbacks in the scope it exits. If an <a href="../exception-handlers/">exception handler</a> handles it, outer after callbacks may still run.</p>
     </section>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Set a header on one route</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Set a header on one route</h2>
       <p>Give a public project listing a short cache lifetime when every caller can receive the same published data. The handler builds the result and the after callback sets its HTTP header.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · imports and route declaration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -93,8 +95,8 @@ $route = Route::get('/projects/public.json', fn(): array =&gt; Projects::fetch([
       <p>This uses the <a href="../relations/">Projects entity</a>. Callbacks can also read the handler’s output with <code>getData()</code> or pass template-only values with <code>setMetaData()</code>.</p>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Apply a policy to one group</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Set a header for one group</h2>
       <p>Apply <code>private, no-store</code> to the responses from a <a href="../route-groups/#sophisticated">staff group</a>. A single callback covers both HTML and JSON routes within that group.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · attach before registering the group</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -104,11 +106,11 @@ $management-&gt;after(fn(ResponseInterface $response): ResponseInterface =&gt;
     $response-&gt;withHeader('Cache-Control', 'private, no-store')
 );</code></pre>
 </div>
-      <p>Add the rule to the group’s existing after callback if it already has one. Each route, group, and app has one after callback.</p>
+      <p>Add the rule to the group’s existing after callback if it already has one. Each route, group, and app has one after callback. A second <code>after()</code> call on the same scope throws <code>Response middleware already set</code>.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Render a fallback from an app module</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Render a fallback from an app module</h2>
       <p>A module can register an app-wide response callback on the shared API. Give an unmatched request a 404 response with the page or JSON body appropriate to its format.</p>
 <div class="code-block">
   <div class="code-bar"><span>App module · imports and constructor registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>

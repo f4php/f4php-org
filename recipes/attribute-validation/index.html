@@ -54,6 +54,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -69,8 +71,8 @@
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a><a href="#extreme">Extreme</a><a href="#filter-reference">Filter reference</a></nav>
       </header>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Cast and bound a query parameter</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Convert a query parameter and keep it in range</h2>
       <p>Place filters next to the named handler argument. F4 merges parsed body, query, and path parameters in that order, so a path capture wins when names overlap. Attributes run in declaration order before route-level <code>before()</code> and the handler.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · imports and route declaration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -87,11 +89,12 @@ $route = Route::get('/projects.json', function (
         -&gt;asTable();
 });</code></pre>
 </div>
-      <p><code>?offset=20</code> skips 20 rows. Missing input uses the PHP default, and a negative offset clamps to zero. This is a normalization policy. The Sophisticated example rejects malformed or out-of-range values.</p>
+      <p><code>?offset=20</code> skips 20 rows. Missing input uses the PHP default, and a negative offset clamps to zero. Bad values are corrected, not rejected. The Sophisticated example rejects malformed or out-of-range values.</p>
+      <p>A <code>string</code> parameter without attributes is sanitized automatically with <code>FILTER_SANITIZE_FULL_SPECIAL_CHARS</code>, so <code>Smith &amp; Co</code> arrives as <code>Smith &amp;amp; Co</code>. Add <code>#[UnsafeString]</code> to receive the raw text, for example before you store it in the database.</p>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Filter keys in a structured input</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Filter keys in a structured input</h2>
       <p>Use <code>ArrayKeys</code> to declare the keys the handler reads and the filters for each one. An array of filter objects runs in order on that key. Here the size is clamped, and a missing or invalid size uses 20.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · imports and route declaration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -125,8 +128,8 @@ $route = Route::get('/projects/search.json', function (
       <p>Try <code>?filter[enabled]=false&amp;filter[limit]=10</code>. The explicit <code>false</code> remains part of the filter. With a POST route and <code>Content-Type: application/json</code>, the same attribute can read <code>{"filter":{"enabled":false,"limit":10}}</code> from the parsed body.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Reject malformed input with a 400 response</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Reject malformed input with a 400 response</h2>
       <p>Validate the incoming offset before it reaches the handler’s <code>int</code> type. <code>Filter</code> parses a valid integer and yields <code>null</code> for malformed input. <code>IsInt</code> rejects that result, then the comparison attributes reject offsets outside the supported range.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · imports and route declaration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -149,7 +152,7 @@ $route = Route::get('/projects.json', function (
         -&gt;sortedBy(['code' =&gt; 'asc', 'projectUUID' =&gt; 'asc'])
         -&gt;limitedTo(20, $offset)
         -&gt;asTable();
-})-&gt;on(ValidationFailedException::class, static fn(
+})-&gt;on(ValidationFailedException::class, fn(
     ValidationFailedException $exception,
     RequestInterface $request,
     ResponseInterface $response,
@@ -161,8 +164,8 @@ $route = Route::get('/projects.json', function (
       <p><code>?offset=20</code> passes. <code>?offset=oops</code>, <code>?offset=-1</code>, and <code>?offset=10001</code> return 400 using <a href="../exception-handlers/">on()</a>. The same route can still use zero when the offset is absent.</p>
     </section>
     <section class="recipe-level" id="extreme">
-      <span class="level-label">Extreme</span>
-      <h2>Validate an estimate with nested rules and native types</h2>
+      <span class="level-label" aria-hidden="true">Extreme</span>
+      <h2><span class="visually-hidden">Extreme: </span>Validate an estimate with nested rules and native types</h2>
       <p>An estimate preview accepts a reference as <code>int|string</code>, a mode as a backed enum, an optional date as <code>?DateTimeImmutable</code>, and a bounded list of line items. The custom filters turn JSON values into those types before the handler runs.</p>
       <p>Put the imports at the top of <code>ProjectsModule.php</code>. The UUID comes from the route path. Line rules check the list size first, then trim each label and check integer types and ranges. Each nested attribute runs in declaration order.</p>
 <div class="code-block">
@@ -235,7 +238,7 @@ $route = Route::post('/projects/{projectUUID:uuid4}/estimates/preview.json', fun
         'validUntil' =&gt; $validUntil?-&gt;format('Y-m-d'),
         'totalCents' =&gt; $subtotalCents + $bufferCents,
     ];
-})-&gt;on(ValidationFailedException::class, static fn(
+})-&gt;on(ValidationFailedException::class, fn(
     ValidationFailedException $exception,
     RequestInterface $request,
     ResponseInterface $response,

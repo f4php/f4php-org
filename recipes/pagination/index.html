@@ -52,6 +52,8 @@
             <li><a href="../pagination/" aria-current="page">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -67,8 +69,8 @@
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
       </header>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Add a filter when it is present</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Add a filter when it is present</h2>
       <p>Build a normal condition array before starting the query. Test for <code>null</code> so an explicit <code>false</code> still filters for disabled projects.</p>
 <div class="code-block">
   <div class="code-bar"><span>Project list · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -88,8 +90,8 @@ $projects = DB::select(['projectUUID', 'code'])
 </div>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Add numbered pages and a total</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Add numbered pages and a total</h2>
       <p>Add a bound prefix search, then use the same conditions for the page and its count. The unique ID breaks ties in the ordering.</p>
 <div class="code-block">
   <div class="code-bar"><span>Numbered pages · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -114,8 +116,8 @@ $total = (int) DB::select('COUNT(*)')
       <p>Start <code>$page</code> at 1. This uses the <code>$filter</code> from Basic. PostgreSQL treats the escaped <code>%</code> and <code>_</code> in the search as literal characters.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Continue from the last row</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Continue from the last row</h2>
       <p>Use a cursor for deep scrolling on a large list. Carry both sort keys in the cursor and compare them in the same order as the query’s sort.</p>
 <div class="code-block">
   <div class="code-bar"><span>Cursor pagination · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>

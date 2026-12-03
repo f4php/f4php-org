@@ -53,6 +53,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -74,8 +76,8 @@
       <p>Return an F4 response to set status, headers, and body or template. Any other return value becomes the response data and leaves the status as set on the response.</p>
     </section>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Return 404 for one route</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Return 404 for one route</h2>
       <p>Throw a domain exception when a public project is missing. Attach the JSON 404 response to the route that knows how to present this failure.</p>
 <div class="code-block">
   <div class="code-bar"><span>src/App/Projects/ProjectNotFound.php</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -106,9 +108,9 @@ $route = Route::get('/projects/{projectUUID:uuid4}.json', function (string $proj
       <p>Use the <a href="../relations/">Projects entity</a> for the lookup. The JSON body contains the public message supplied by the handler.</p>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Redirect from a group when sign-in is required</h2>
-      <p>Give a group of HTML pages a common sign-in policy. Throw from group <code>before()</code> and catch the exception at that group’s scope, before any protected route runs.</p>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Redirect from a group when sign-in is required</h2>
+      <p>Make a group of HTML pages require sign-in. Throw from group <code>before()</code> and catch the exception at that group’s scope, before any protected route runs.</p>
 <div class="code-block">
   <div class="code-bar"><span>src/App/Projects/SignInRequired.php</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
   <pre tabindex="0"><code>&lt;?php
@@ -142,8 +144,8 @@ $f4-&gt;addRouteGroup($staff);</code></pre>
       <p>This example assumes sessions are enabled and a public <code>/login</code> route sets <code>userUUID</code> at sign-in. Keep that route outside the protected group so guests can reach it. Apply any additional project permissions after sign-in.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Share a fallback across the app</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Share a fallback across the app</h2>
       <p>Register a known failure with <code>$f4-&gt;on()</code> for routes that let it bubble up. In this example the project service raises an application exception when it is temporarily unavailable.</p>
 <div class="code-block">
   <div class="code-bar"><span>src/App/Projects/ProjectServiceUnavailable.php</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>

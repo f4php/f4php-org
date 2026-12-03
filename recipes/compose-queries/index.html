@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6f1">
   <title>Compose SQL queries | f4php recipes</title>
-  <meta name="description" content="Build SQL-shaped expressions in PHP and pass a builder into another query with a subquery placeholder.">
+  <meta name="description" content="Build queries with PHP methods that follow SQL clause order, and pass one query into another as a subquery.">
   <link rel="icon" href="../../assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="../../assets/site.css">
   <script type="module" src="../../assets/site.js"></script>
@@ -52,6 +52,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/" aria-current="page">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -62,13 +64,13 @@
       <header class="recipe-intro">
         <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>f4php/db</span></nav>
         <h1>Compose SQL queries</h1>
-        <p class="lede">Build SQL-shaped expressions in PHP and pass a builder into another query with a subquery placeholder.</p>
+        <p class="lede">Build queries with PHP methods that follow SQL clause order, and pass one query into another as a subquery.</p>
         <p class="prerequisites">Use a configured <code>f4php/db</code> adapter. The examples query <code>project</code> and <code>task</code> tables linked by <code>projectUUID</code>. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
       </header>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Bind a value in a SELECT</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Bind a value in a SELECT</h2>
       <p>Read the builder in SQL clause order. The condition array binds the boolean as a parameter. End with <code>asTable()</code> to execute and return rows.</p>
 <div class="code-block">
   <div class="code-bar"><span>Select projects · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -83,8 +85,8 @@ $projects = DB::select(['projectUUID', 'code'])
 </div>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Pass a query into another query</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Pass a query into another query</h2>
       <p>Find projects that have an open task. The <code>{#::#}</code> placeholder embeds the inner builder and carries its parameters into the outer statement.</p>
 <div class="code-block">
   <div class="code-bar"><span>Subquery in WHERE · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -103,8 +105,8 @@ $projects = DB::select(['projectUUID', 'code'])
       <p>Use <code>{#}</code> for a single value and <code>{#,...#}</code> for a list of values. Builders are mutable, so clone a shared builder before branching.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Select the latest related row</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Select the latest related row</h2>
       <p>When the list needs one specific task per project, use a PostgreSQL lateral join. The inner query sees the current outer project and has its own ordering and limit.</p>
 <div class="code-block">
   <div class="code-bar"><span>Correlated join · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -128,6 +130,8 @@ $projects = DB::select(['p.projectUUID', 'p.code', 'latest.title'])
     <section class="recipe-resources" id="references">
       <h2>References</h2>
       <ul>
+        <li><a href="../add-data/">Add rows with Relentity</a></li>
+        <li><a href="../change-data/">Change rows with Relentity</a></li>
         <li><a href="https://github.com/f4php/db#placeholders">Query builder placeholder reference</a></li>
         <li><a href="https://github.com/f4php/db/tree/main/recipes">Executable database recipes</a></li>
       </ul>

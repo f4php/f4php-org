@@ -122,7 +122,7 @@ if (filter) {
   const empty = document.querySelector('[data-filter-empty]');
   const searchText = cards.map(card => (card.textContent + ' ' + card.dataset.recipe).toLowerCase());
 
-  function updateRecipes() {
+  function updateRecipes(announce = true) {
     const terms = filter.value.trim().toLowerCase().split(/\s+/);
     let count = 0;
     cards.forEach((card, index) => {
@@ -130,7 +130,7 @@ if (filter) {
       card.hidden = !matches;
       if (matches) count++;
     });
-    status.textContent = count === 1 ? '1 recipe found' : count + ' recipes found';
+    if (announce) status.textContent = count === 1 ? '1 recipe found' : count + ' recipes found';
     empty.hidden = count !== 0;
   }
 
@@ -144,5 +144,5 @@ if (filter) {
       updateRecipes();
     }
   });
-  updateRecipes();
+  updateRecipes(false);
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6f1">
   <title>Conceal sensitive columns | f4php recipes</title>
-  <meta name="description" content="Define a safe default for result rows, carry it into related records, and narrow what a public response exposes.">
+  <meta name="description" content="Hide sensitive columns by default, keep them hidden in related records, and return fewer fields in a public response.">
   <link rel="icon" href="../../assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="../../assets/site.css">
   <script type="module" src="../../assets/site.js"></script>
@@ -52,6 +52,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/" aria-current="page">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -62,13 +64,13 @@
       <header class="recipe-intro">
         <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>Relentity</span></nav>
         <h1>Conceal sensitive columns</h1>
-        <p class="lede">Define a safe default for result rows, carry it into related records, and narrow what a public response exposes.</p>
+        <p class="lede">Hide sensitive columns by default, keep them hidden in related records, and return fewer fields in a public response.</p>
         <p class="prerequisites">The <code>manager</code> table has <code>managerUUID</code>, <code>name</code>, <code>email</code>, and <code>passwordHash</code>. The <a href="../relations/#advanced">manager relation</a> targets this entity. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
       </header>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Conceal a field by default</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Conceal a field by default</h2>
       <p>Use <code>DEFAULT_CONCEALING</code> to remove a sensitive key from executed row results, including the default <code>RETURNING</code> results of entity writes.</p>
 <div class="code-block">
   <div class="code-bar"><span>Managers.php and its caller</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -85,11 +87,11 @@ $managers = Managers::fetch()
     -&gt;sortedBy(['name' =&gt; 'asc', 'managerUUID' =&gt; 'asc'])
     -&gt;asTable();</code></pre>
 </div>
-      <p>Concealment is applied after the database returns the data. Use a column projection when the data should stay in the database.</p>
+      <p>Concealment is applied after the database returns the data. To keep the data in the database, list only the columns you need in <code>fetch()</code>.</p>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Conceal fields inside a relation</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Conceal fields inside a relation</h2>
       <p>When you fetch projects with managers, the manager’s default still applies. For this response, use a path to also remove <code>email</code> from each related manager.</p>
 <div class="code-block">
   <div class="code-bar"><span>Project list · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -102,11 +104,11 @@ $managers = Managers::fetch()
       <p>The path starts with the relation alias. For a to-many relation, the same syntax applies to every row in the nested list.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Project only the public fields</h2>
-      <p>For a public endpoint, make the output contract explicit in both projections. Override the relation target for this query so PostgreSQL only returns the manager’s display name inside the result.</p>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Return only the public fields</h2>
+      <p>For a public endpoint, list the columns to return for both the project and its manager. Replace the manager relation for this query so PostgreSQL returns only the manager’s name.</p>
 <div class="code-block">
-  <div class="code-bar"><span>Public project directory · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <div class="code-bar"><span>Public project list · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
   <pre tabindex="0"><code>use F4\Relentity\Relation\One;
 
 $projects = Projects::fetch(['projectUUID', 'code'])

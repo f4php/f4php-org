@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6f1">
   <title>Define and load relations | f4php recipes</title>
-  <meta name="description" content="Declare table relationships once, choose what to load at the call site, and shape related rows for a particular view.">
+  <meta name="description" content="Declare table relationships once, load them only where you need them, and pick which related fields each page gets.">
   <link rel="icon" href="../../assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="../../assets/site.css">
   <script type="module" src="../../assets/site.js"></script>
@@ -53,6 +53,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/" aria-current="page">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -63,14 +65,14 @@
       <header class="recipe-intro">
         <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>Relentity</span></nav>
         <h1>Define and load relations</h1>
-        <p class="lede">Declare table relationships once, choose what to load at the call site, and shape related rows for a particular view.</p>
+        <p class="lede">Declare table relationships once, load them only where you need them, and pick which related fields each page gets.</p>
         <p class="prerequisites">Use PostgreSQL and <code>composer require f4php/relentity</code>. See the <a href="https://github.com/f4php/relentity#installation">installation reference</a> for PHP and adapter requirements. <code>Managers</code> maps to <code>manager</code> with primary key <code>managerUUID</code>. <code>Tasks</code> maps to <code>task</code> with primary key <code>taskUUID</code> and foreign key <code>projectUUID</code>. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a><a href="#extreme">Extreme</a></nav>
       </header>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Map a table and fetch its rows</h2>
-      <p>Give the entity a table and primary key. Use a projection to give the project listing a small, explicit result shape.</p>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Map a table and fetch its rows</h2>
+      <p>Give the entity a table and primary key. List the columns you need, so each row contains only those fields.</p>
 <div class="code-block">
   <div class="code-bar"><span>Projects.php and its caller</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
   <pre tabindex="0"><code>use F4\Relentity\AbstractRelentity;
@@ -86,10 +88,11 @@ $projects = Projects::fetch(['projectUUID', 'code'])
     -&gt;limitedTo(20)
     -&gt;asTable();</code></pre>
 </div>
+      <p>Without <code>limitedTo()</code>, a fetch returns at most 100 rows, the entity’s <code>DEFAULT_LIMIT</code>. Override that constant on the entity, or call <code>unlimited()</code> when you need every row.</p>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Request a declared relation</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Request a declared relation</h2>
       <p>Declare the manager on the entity. Relentity infers the join from <code>project.managerUUID</code> to <code>manager.managerUUID</code>. Call <code>with('manager')</code> when the result needs the nested row.</p>
 <div class="code-block">
   <div class="code-bar"><span>Projects.php and its caller</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -112,8 +115,8 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
       <p>Each row contains <code>manager</code>, which is <code>null</code> when there is no match. Plain <code>fetch()</code> leaves this relation out.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Limit a related collection per project</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Limit a related collection per project</h2>
       <p>A dashboard needs the latest three tasks for each project. Add a relation for this query whose target chooses the fields, ordering, and per-project limit.</p>
 <div class="code-block">
   <div class="code-bar"><span>Project dashboard · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -135,8 +138,8 @@ $projects = Projects::fetch(['projectUUID', 'code'])
       <p>You still get one result row per project. Iterate with <code>$project['recentTasks'] ?? []</code> so a project without tasks works too.</p>
     </section>
     <section class="recipe-level" id="extreme">
-      <span class="level-label">Extreme</span>
-      <h2>Combine on-demand relations with custom SQL</h2>
+      <span class="level-label" aria-hidden="true">Extreme</span>
+      <h2><span class="visually-hidden">Extreme: </span>Combine optional relations with custom SQL</h2>
       <p>A project dashboard needs the total number of open public tasks and the latest completed public task for every project. When the detail panel opens, it also needs the manager and up to three open tasks created at or after that completion.</p>
       <p>Use the Projects, Managers, and Tasks entities and the <a href="../../examples/projects.sql" download>example PostgreSQL schema</a>. Put this function in the same namespace as the entities or import them at the top of the file.</p>
 <div class="code-block">
@@ -220,6 +223,8 @@ VALUES
     <section class="recipe-resources" id="references">
       <h2>References</h2>
       <ul>
+        <li><a href="../add-data/">Add rows with Relentity</a></li>
+        <li><a href="../change-data/">Change rows with Relentity</a></li>
         <li><a href="https://github.com/f4php/relentity#declaring-relations">Relentity relation declarations</a></li>
         <li><a href="https://github.com/f4php/relentity#choosing-relations-per-query">Relentity per-query relations</a></li>
         <li><a href="../compose-queries/">Compose the underlying SQL</a></li>

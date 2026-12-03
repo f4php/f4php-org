@@ -53,6 +53,8 @@
             <li><a href="../pagination/">Filter and paginate a list</a></li>
             <li><a href="../compose-queries/">Compose SQL queries</a></li>
             <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../add-data/">Add rows with Relentity</a></li>
+            <li><a href="../change-data/">Change rows with Relentity</a></li>
             <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="../localization/">Localize a page with Fluent</a></li>
             <li><a href="../vue/">Add Vue to a PHP page</a></li>
@@ -68,8 +70,8 @@
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a><a href="#extreme">Extreme</a></nav>
       </header>
     <section class="recipe-level" id="basic">
-      <span class="level-label">Basic</span>
-      <h2>Mount two routes under one prefix</h2>
+      <span class="level-label" aria-hidden="true">Basic</span>
+      <h2><span class="visually-hidden">Basic: </span>Mount two routes under one prefix</h2>
       <p>Use <code>RouteGroup::fromRoutes()</code> to collect the routes and <code>setPathPrefix()</code> to mount them. Each declaration supplies the part of its path that follows the prefix.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · imports and registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -86,25 +88,27 @@ $f4-&gt;addRouteGroup($projects);</code></pre>
       <p>This registers <code>GET /projects/</code> and <code>GET /projects/settings.json</code>. The HTML route uses the <a href="../modules/#basic">Projects template</a>, while the JSON suffix <a href="../response-formats/">selects the response format</a>.</p>
     </section>
     <section class="recipe-level" id="advanced">
-      <span class="level-label">Advanced</span>
-      <h2>Add a route with its own parameters</h2>
+      <span class="level-label" aria-hidden="true">Advanced</span>
+      <h2><span class="visually-hidden">Advanced: </span>Add a route with its own parameters</h2>
       <p>Add a detail route to the group with <code>addRoute()</code>. The parameter is typed on that route, and the handler receives it by name after the prefix is matched.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · add to the Basic group</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
-  <pre tabindex="0"><code>$projects-&gt;addRoute(
+  <pre tabindex="0"><code>use F4\Core\Exception\HttpException;
+
+$projects-&gt;addRoute(
     Route::get('/{projectUUID:uuid4}.json', function (string $projectUUID): array {
         return Projects::fetch(['projectUUID', 'code'])
             -&gt;matching(['projectUUID' =&gt; $projectUUID, 'isPublic' =&gt; true])
             -&gt;asRow()
-            ?? throw new \F4\Core\Exception\HttpException('Project not found', 404);
+            ?? throw new HttpException('Project not found', 404);
     }),
 );</code></pre>
 </div>
       <p>The full path is <code>/projects/{projectUUID}.json</code>. This example uses version 4 IDs. See <a href="../url-validation/#filter-reference">UUID path filters</a> for other versions. Use the <a href="../relations/">Projects entity</a> and the <a href="../../examples/projects.sql" download>example schema</a> for this query.</p>
     </section>
     <section class="recipe-level" id="sophisticated">
-      <span class="level-label">Sophisticated</span>
-      <h2>Give staff routes their own group</h2>
+      <span class="level-label" aria-hidden="true">Sophisticated</span>
+      <h2><span class="visually-hidden">Sophisticated: </span>Give staff routes their own group</h2>
       <p>Keep the public group and add a separate group under <code>/projects/manage</code>. Attach a common permission check to the staff group, then keep each route’s handler focused on the work it does.</p>
 <div class="code-block">
   <div class="code-bar"><span>ProjectsModule.php · imports and group registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
@@ -135,8 +139,8 @@ $f4-&gt;addRouteGroup($management);</code></pre>
       <p>This example assumes the sign-in flow grants <code>canManageProjects</code> to staff allowed to see all drafts. Keep the final paths distinct. F4 checks ungrouped routes first, then explicit groups in registration order. Each group uses its first matching route.</p>
     </section>
     <section class="recipe-level" id="extreme">
-      <span class="level-label">Extreme</span>
-      <h2>Compose policies across a workspace module</h2>
+      <span class="level-label" aria-hidden="true">Extreme</span>
+      <h2><span class="visually-hidden">Extreme: </span>Share access checks and headers across a workspace module</h2>
       <p>This module mounts sibling groups under <code>/workspace/projects</code> and <code>/workspace/settings</code>. Both require an account and mark responses private. The projects group additionally requires read access, and its plain-text route adds an export check and writes a raw response body.</p>
       <p>Register <code>App\Projects\WorkspaceModule::class</code> in <a href="../modules/#basic"><code>Config::MODULES</code></a>. Use the <a href="../relations/">Projects entity</a> and <a href="../../examples/projects.sql" download>example schema</a>. An existing sign-in flow should set <code>accountUUID</code> and the booleans <code>canReadProjects</code> and <code>canExportProjects</code> in the server-side session.</p>
       <p>Register <code>.txt</code> as an extra response format in the active configuration. The passthrough emitter sends the stream and headers that the route prepares.</p>
@@ -162,7 +166,7 @@ final class WorkspaceModule implements ModuleInterface
 {
     public function __construct(CoreApiInterface &amp;$f4)
     {
-        $loadProject = static function (string $projectUUID) use ($f4): array {
+        $loadProject = function (string $projectUUID) use ($f4): array {
             return Projects::fetch(['projectUUID', 'code'])
                 -&gt;matching([
                     'projectUUID' =&gt; $projectUUID,
@@ -176,7 +180,7 @@ final class WorkspaceModule implements ModuleInterface
             -&gt;setTemplate('workspace/project.pug', 'text/html');
         $json = Route::get('/{projectUUID:uuid4}.json', $loadProject);
         $text = Route::get('/{projectUUID:uuid4}.txt', $loadProject)
-            -&gt;before(static function () use ($f4): void {
+            -&gt;before(function () use ($f4): void {
                 if ($f4-&gt;getSessionManager()-&gt;get('canExportProjects') !== true) {
                     throw new WorkspaceForbidden();
                 }
@@ -202,7 +206,7 @@ final class WorkspaceModule implements ModuleInterface
         $this-&gt;addWorkspaceGroup(
             $f4,
             RouteGroup::fromRoutes(
-                Route::get('/session.json', static fn(): array =&gt; ['signedIn' =&gt; true]),
+                Route::get('/session.json', fn(): array =&gt; ['signedIn' =&gt; true]),
             )-&gt;setPathPrefix('/workspace/settings'),
             section: 'settings',
         );
@@ -283,8 +287,8 @@ if isset($response['data']['error'])
 else
   p= $response['data']['code']</code></pre>
 </div>
-      <p>For a successful text request, <code>withAccount()</code> runs first, the projects group checks read access, and the text route checks export access. After the handler, the route writes the text body, the group adds its section header, and the module applies its private cache policy.</p>
-      <p>The route handles a missing project with 404, while the group handles sign-in and permission errors with 401 and 403. An exception exits the normal response path, so the error helper applies the cache policy directly. The project lookup filters by the session account in every format.</p>
+      <p>For a successful text request, <code>withAccount()</code> runs first, the projects group checks read access, and the text route checks export access. After the handler, the route writes the text body, the group adds its section header, and the module adds its private <code>Cache-Control</code> header.</p>
+      <p>The route handles a missing project with 404, while the group handles sign-in and permission errors with 401 and 403. An exception exits the normal response path, so the error helper sets the <code>Cache-Control</code> header itself. The project lookup filters by the session account in every format.</p>
       <p>The module composes its shared rules into each group’s single <code>before()</code> and <code>after()</code> callback. <code>$f4-&gt;before()</code> and <code>$f4-&gt;after()</code> register app-wide callbacks. See <a href="../before-middleware/#execution-order">middleware order</a> for the scope of each step.</p>
       <table class="recipe-reference" aria-label="Workspace route formats">
         <thead><tr><th scope="col">Request</th><th scope="col">Response</th></tr></thead>

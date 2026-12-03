@@ -39,7 +39,7 @@
       <div class="editor">
         <div aria-label="Code examples" hidden>
           <button type="button" class="editor-tab" id="route-tab" aria-controls="route-preview" data-editor-tab>ProjectsModule.php</button>
-          <button type="button" class="editor-tab" id="projects-template-tab" aria-controls="projects-template-preview" data-editor-tab>projects.pug</button>
+          <button type="button" class="editor-tab" id="projects-template-tab" aria-controls="projects-template-preview" data-editor-tab>projects/index.pug</button>
           <button type="button" class="editor-tab" id="index-template-tab" aria-controls="index-template-preview" data-editor-tab>index.pug</button>
           <button type="button" class="editor-tab" id="entity-tab" aria-controls="entity-preview" data-editor-tab>Projects.php</button>
         </div>
@@ -48,14 +48,13 @@
 
 namespace App\Projects;
 
+use F4\Config;
 use F4\Core\{CoreApiInterface, Route};
 use F4\Core\Validator\{CastInt, Min};
 use F4\ModuleInterface;
 
 final class ProjectsModule implements ModuleInterface
 {
-    public const int DEFAULT_LIMIT = 20;
-
     public function __construct(CoreApiInterface &amp;$f4)
     {
         $homeRoute = Route::get('/', fn(): array =&gt; []);
@@ -63,10 +62,10 @@ final class ProjectsModule implements ModuleInterface
         $route = Route::get('/projects', fn(
             #[CastInt, Min(0)] int $offset = 0,
         ): array =&gt; Projects::fetch()
-            -&gt;sortedBy(['projectUUID' =&gt; 'asc'])
-            -&gt;limitedTo(self::DEFAULT_LIMIT, $offset)
+            -&gt;sortedBy(['code' =&gt; 'asc', 'projectUUID' =&gt; 'asc'])
+            -&gt;limitedTo(Config::PROJECTS_PAGE_SIZE, $offset)
             -&gt;asTable()
-        )-&gt;setTemplate('projects.pug');
+        )-&gt;setTemplate('projects/index.pug');
 
         $f4-&gt;addRoute($homeRoute);
         $f4-&gt;addRoute($route);
@@ -75,7 +74,7 @@ final class ProjectsModule implements ModuleInterface
           <div class="editor-caption"><a href="recipes/routes/#advanced">Declare a route</a><a href="recipes/modules/#basic">Register the module</a></div>
         </div>
         <div class="editor-pane" id="projects-template-preview" hidden>
-          <pre tabindex="0"><code>extends index.pug
+          <pre tabindex="0"><code>extends ../index.pug
 
 block title
   | Projects
@@ -90,7 +89,7 @@ block content
         li= $project['code']
   else
     p No projects yet.</code></pre>
-          <div class="editor-caption"><a href="recipes/routes/#basic">Render a route template</a><span>templates/projects.pug</span></div>
+          <div class="editor-caption"><a href="recipes/routes/#basic">Render a route template</a><span>templates/projects/index.pug</span></div>
         </div>
         <div class="editor-pane" id="index-template-preview" hidden>
           <pre tabindex="0"><code>doctype html
@@ -148,6 +147,8 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
             <li><a href="recipes/pagination/">Filter and paginate a list</a></li>
             <li><a href="recipes/compose-queries/">Compose SQL queries</a></li>
             <li><a href="recipes/relations/">Define and load relations</a></li>
+            <li><a href="recipes/add-data/">Add rows with Relentity</a></li>
+            <li><a href="recipes/change-data/">Change rows with Relentity</a></li>
             <li><a href="recipes/conceal-columns/">Conceal sensitive columns</a></li>
             <li><a href="recipes/localization/">Localize a page with Fluent</a></li>
             <li><a href="recipes/vue/">Add Vue to a PHP page</a></li>
@@ -183,7 +184,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
             <a href="recipes/routes/">
               <span class="package-label">F4 Framework</span>
               <h3>Declare a route in one place</h3>
-              <p>Keep the request inputs, query, response policy, and Pug template together in a project directory route.</p>
+              <p>Keep a route’s input validation, database query, access check, headers, and template in one declaration.</p>
             </a>
           </article>
           <article class="recipe-card" data-recipe="URL path parameters route filters typed placeholders regex regexp int float bool string any UUID uuid1 uuid2 uuid3 uuid4 uuid5 uuid6 uuid7 uuid8">
@@ -260,21 +261,35 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
             <a href="recipes/compose-queries/">
               <span class="package-label">f4php/db</span>
               <h3>Compose SQL queries</h3>
-              <p>Build SQL-shaped expressions in PHP and pass a builder into another query with a subquery placeholder.</p>
+              <p>Build queries with PHP methods that follow SQL clause order, and pass one query into another as a subquery.</p>
             </a>
           </article>
           <article class="recipe-card" data-recipe="entity relentity ORM relations relationship eager loading on-demand joins associations one many lateral extreme">
             <a href="recipes/relations/">
               <span class="package-label">Relentity</span>
               <h3>Define and load relations</h3>
-              <p>Declare table relationships once, choose what to load at the call site, and shape related rows for a particular view.</p>
+              <p>Declare table relationships once, load them only where you need them, and pick which related fields each page gets.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="relentity entity add insert rows create write batch bulk upsert changeIfExists ignoreIfExists ON CONFLICT returning DB">
+            <a href="recipes/add-data/">
+              <span class="package-label">Relentity</span>
+              <h3>Add rows with Relentity</h3>
+              <p>Insert one row or a batch, and decide how repeated imports handle existing keys.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="relentity entity change update edit write matching where affected rows scoped account state bulk returning DB">
+            <a href="recipes/change-data/">
+              <span class="package-label">Relentity</span>
+              <h3>Change rows with Relentity</h3>
+              <p>Update a scoped row, guard a state change, or change a selected set of rows.</p>
             </a>
           </article>
           <article class="recipe-card" data-recipe="conceal hiding sensitive columns password hash privacy DTO nested JSON projection DEFAULT_CONCEALING">
             <a href="recipes/conceal-columns/">
               <span class="package-label">Relentity</span>
               <h3>Conceal sensitive columns</h3>
-              <p>Define a safe default for result rows, carry it into related records, and narrow what a public response exposes.</p>
+              <p>Hide sensitive columns by default, keep them hidden in related records, and return fewer fields in a public response.</p>
             </a>
           </article>
           <article class="recipe-card" data-recipe="localization localisation internationalization i18n locale language Fluent FTL translation pluralization Accept-Language language switcher suffix">
@@ -288,7 +303,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
             <a href="recipes/vue/">
               <span class="package-label">Vite + Vue</span>
               <h3>Add Vue to a PHP page</h3>
-              <p>Keep the project directory in server-rendered HTML and mount Vue where the page needs interactive behavior.</p>
+              <p>Keep the project list in server-rendered HTML and mount Vue only where the page needs interactive behavior.</p>
             </a>
           </article>
           </div>
@@ -300,7 +315,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
     <section class="wrap lower-section" id="get-started" aria-labelledby="start-title">
       <div>
         <h2 id="start-title">Get started</h2>
-        <p>Use the F4 starter to try the libraries together. Open <a href="http://localhost:5173">localhost:5173</a> for the included tutorial.</p>
+        <p>Use the F4 starter to try the libraries together. Run the commands below, then open <a href="http://localhost:5173">localhost:5173</a> for the included tutorial.</p>
         <p>Requires PHP with <code>pgsql</code> and <code>mbstring</code>, Composer, Node.js with npm, and PostgreSQL. See the <a href="https://github.com/f4php/f4#requirements">starter requirements</a> for versions.</p>
         <p>To try the recipes, load the <a href="examples/projects.sql" download>example schema and data</a> in an empty PostgreSQL database. The Relentity examples also use <code>composer require f4php/relentity</code>.</p>
       </div>
@@ -319,8 +334,8 @@ npm run dev</code></pre>
       <ul class="package-list">
           <li><a href="https://github.com/f4php/f4">f4php/f4</a><span>Application starter with a built-in tutorial.</span></li>
           <li><a href="https://github.com/f4php/framework">f4php/framework</a><span>Routing, validation, middleware, and response rendering.</span></li>
-          <li><a href="https://github.com/f4php/db">f4php/db</a><span>SQL-shaped query builder with bind parameters and query composition.</span></li>
-          <li><a href="https://github.com/f4php/relentity">f4php/relentity</a><span>Entity defaults, on-demand relations, and field concealment.</span></li>
+          <li><a href="https://github.com/f4php/db">f4php/db</a><span>Query builder that follows SQL clause order, with bound parameters and subqueries.</span></li>
+          <li><a href="https://github.com/f4php/relentity">f4php/relentity</a><span>Entity defaults, relations you load only when needed, and hidden columns.</span></li>
           <li><a href="https://github.com/f4php/vite-plugin-f4">vite-plugin-f4</a><span>Vite bundles and Vue components for F4 templates.</span></li>
       </ul>
     </section>
