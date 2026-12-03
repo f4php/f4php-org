@@ -45,9 +45,10 @@
             <li><a href="../url-validation/">Validate URL path parameters</a></li>
         <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
         <li><a href="../response-formats/">Choose a route’s response format</a></li>
+        <li><a href="../response-metadata/">Pass HTML metadata and JSON headers</a></li>
             <li><a href="../route-groups/">Group related routes</a></li>
-            <li><a href="../before-middleware/">Run before middleware</a></li>
-            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../before-middleware/">Run before() middleware</a></li>
+            <li><a href="../after-middleware/">Run after() middleware</a></li>
             <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
             <li><a href="../debugger/">Inspect a request with the debugger</a></li>
             <li><a href="../pagination/">Filter and paginate a list</a></li>
@@ -64,7 +65,7 @@
         <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>F4 Framework</span></nav>
         <h1>Localize a page with Fluent</h1>
         <p class="lede">Translate a Pug page with locale-specific Fluent messages, then add plural forms and a language switcher.</p>
-        <p class="prerequisites">Start with the <a href="../modules/#basic">Projects module</a> and edit your active <a href="../configuration/">F4 configuration</a>.</p>
+        <p class="prerequisites">Register the route in the <a href="../modules/#basic">module constructor</a> and edit your active <a href="../configuration/">F4 configuration</a>.</p>
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
       </header>
     <section class="recipe-level" id="basic">
@@ -134,16 +135,14 @@ html(lang=$locale)
 </div>
       <p>Use the <a href="../relations/">Projects entity</a> and <a href="../../examples/projects.sql" download>example schema</a> to query the count. Pass that number to <code>$t()</code> as <code>count</code>. Fluent refers to it as <code>$count</code> in the message.</p>
 <div class="code-block">
-  <div class="code-bar"><span>ProjectsModule.php · replace the /projects registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <div class="code-bar"><span>ProjectsModule.php · replace the /projects route</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
   <pre tabindex="0"><code>use F4\Core\Route;
 
-$f4-&gt;addRoute(
-    Route::get('/projects', fn(): array =&gt; [
-        'publishedCount' =&gt; (int) Projects::count()
-            -&gt;matching(['isPublic' =&gt; true])
-            -&gt;asValue(),
-    ])-&gt;setTemplate('projects/index.pug'),
-);</code></pre>
+$route = Route::get('/projects', fn(): array =&gt; [
+    'publishedCount' =&gt; (int) Projects::count()
+        -&gt;matching(['isPublic' =&gt; true])
+        -&gt;asValue(),
+])-&gt;setTemplate('projects/index.pug');</code></pre>
 </div>
 <div class="code-block">
   <div class="code-bar"><span>templates/projects/index.pug · add inside main</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>

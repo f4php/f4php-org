@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6f1">
-  <title>Run before middleware | f4php recipes</title>
+  <title>Run before() middleware | f4php recipes</title>
   <meta name="description" content="Check access or prepare a request before the route handler runs. Attach the check to a route, a group, or the whole app.">
   <link rel="icon" href="../../assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="../../assets/site.css">
@@ -44,9 +44,10 @@
             <li><a href="../url-validation/">Validate URL path parameters</a></li>
             <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
             <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../response-metadata/">Pass HTML metadata and JSON headers</a></li>
             <li><a href="../route-groups/">Group related routes</a></li>
-            <li><a href="../before-middleware/" aria-current="page">Run before middleware</a></li>
-            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../before-middleware/" aria-current="page">Run before() middleware</a></li>
+            <li><a href="../after-middleware/">Run after() middleware</a></li>
             <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
             <li><a href="../debugger/">Inspect a request with the debugger</a></li>
             <li><a href="../pagination/">Filter and paginate a list</a></li>
@@ -61,9 +62,9 @@
     <article>
       <header class="recipe-intro">
         <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>F4 Framework</span></nav>
-        <h1>Run before middleware</h1>
+        <h1>Run before() middleware</h1>
         <p class="lede">Check access or prepare a request before the route handler runs. Attach the check to a route, a group, or the whole app.</p>
-        <p class="prerequisites">Put the imports at the top of a <a href="../modules/#basic">module file</a> and register the middleware in its constructor.</p>
+        <p class="prerequisites">Register routes and app-wide middleware in the <a href="../modules/#basic">module constructor</a>. F4 passes <code>$f4</code> to the constructor. Callbacks that need it capture it with <code>use ($f4)</code>.</p>
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
       </header>
     <section class="recipe-level" id="execution-order">
@@ -81,21 +82,19 @@
       <h2>Guard one route</h2>
       <p>Attach a check to a single route. This endpoint lists drafts for staff authorized to manage every project. The app’s sign-in flow stores that permission in the session.</p>
 <div class="code-block">
-  <div class="code-bar"><span>ProjectsModule.php · imports and registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <div class="code-bar"><span>ProjectsModule.php · imports and route declaration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
   <pre tabindex="0"><code>use F4\Core\Exception\HttpException;
 use F4\Core\Route;
 
-$f4-&gt;addRoute(
-    Route::get('/projects/drafts.json', fn(): array =&gt; Projects::fetch(['projectUUID', 'code'])
-        -&gt;matching(['isPublic' =&gt; false])
-        -&gt;limitedTo(20)
-        -&gt;asTable()
-    )-&gt;before(function () use ($f4): void {
-        if ($f4-&gt;getSessionManager()-&gt;get('canManageProjects') !== true) {
-            throw new HttpException('Forbidden', 403);
-        }
-    }),
-);</code></pre>
+$route = Route::get('/projects/drafts.json', fn(): array =&gt; Projects::fetch(['projectUUID', 'code'])
+    -&gt;matching(['isPublic' =&gt; false])
+    -&gt;limitedTo(20)
+    -&gt;asTable()
+)-&gt;before(function () use ($f4): void {
+    if ($f4-&gt;getSessionManager()-&gt;get('canManageProjects') !== true) {
+        throw new HttpException('Forbidden', 403);
+    }
+});</code></pre>
 </div>
       <p>A <code>void</code> callback lets the request continue. To read validated input here, accept the request argument and use <code>getValidatedParameter()</code>. A route-level callback can also return an F4 response to skip its handler and its own <code>after()</code>.</p>
     </section>

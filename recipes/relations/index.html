@@ -31,6 +31,7 @@
           <li><a href="#basic">Basic</a></li>
           <li><a href="#advanced">Advanced</a></li>
           <li><a href="#sophisticated">Sophisticated</a></li>
+          <li><a href="#extreme">Extreme</a></li>
           <li><a href="#references">References</a></li>
         </ul>
       </nav>
@@ -43,9 +44,10 @@
             <li><a href="../url-validation/">Validate URL path parameters</a></li>
             <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
             <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../response-metadata/">Pass HTML metadata and JSON headers</a></li>
             <li><a href="../route-groups/">Group related routes</a></li>
-            <li><a href="../before-middleware/">Run before middleware</a></li>
-            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../before-middleware/">Run before() middleware</a></li>
+            <li><a href="../after-middleware/">Run after() middleware</a></li>
             <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
             <li><a href="../debugger/">Inspect a request with the debugger</a></li>
             <li><a href="../pagination/">Filter and paginate a list</a></li>
@@ -63,7 +65,7 @@
         <h1>Define and load relations</h1>
         <p class="lede">Declare table relationships once, choose what to load at the call site, and shape related rows for a particular view.</p>
         <p class="prerequisites">Use PostgreSQL and <code>composer require f4php/relentity</code>. See the <a href="https://github.com/f4php/relentity#installation">installation reference</a> for PHP and adapter requirements. <code>Managers</code> maps to <code>manager</code> with primary key <code>managerUUID</code>. <code>Tasks</code> maps to <code>task</code> with primary key <code>taskUUID</code> and foreign key <code>projectUUID</code>. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
-        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
+        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a><a href="#extreme">Extreme</a></nav>
       </header>
     <section class="recipe-level" id="basic">
       <span class="level-label">Basic</span>
@@ -131,6 +133,89 @@ $projects = Projects::fetch(['projectUUID', 'code'])
     -&gt;asTable();</code></pre>
 </div>
       <p>You still get one result row per project. Iterate with <code>$project['recentTasks'] ?? []</code> so a project without tasks works too.</p>
+    </section>
+    <section class="recipe-level" id="extreme">
+      <span class="level-label">Extreme</span>
+      <h2>Combine on-demand relations with custom SQL</h2>
+      <p>A project dashboard needs the total number of open public tasks and the latest completed public task for every project. When the detail panel opens, it also needs the manager and up to three open tasks created at or after that completion.</p>
+      <p>Use the Projects, Managers, and Tasks entities and the <a href="../../examples/projects.sql" download>example PostgreSQL schema</a>. Put this function in the same namespace as the entities or import them at the top of the file.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Project dashboard · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\DB;
+use F4\Relentity\Relation\{Many, One};
+
+function projectDashboard(bool $includeDetails): array
+{
+    $openTaskCount = DB::select('COUNT(*)')
+        -&gt;from('task counted')
+        -&gt;where([
+            '"counted"."projectUUID" = "project"."projectUUID"',
+            'counted.isPublic' =&gt; true,
+            'counted.completed' =&gt; false,
+        ]);
+
+    $latestCompletedTask = DB::select('done.taskUUID')
+        -&gt;from('task done')
+        -&gt;where([
+            '"done"."projectUUID" = "project"."projectUUID"',
+            'done.isPublic' =&gt; true,
+            'done.completed' =&gt; true,
+        ])
+        -&gt;orderBy(['done.createdAt' =&gt; 'desc', 'done.taskUUID' =&gt; 'desc'])
+        -&gt;limit(1);
+
+    $projects = Projects::fetch()
+        -&gt;selecting(
+            'project.projectUUID',
+            'project.code',
+            '"lastDone"."title" AS "lastCompletedTitle"',
+            '"lastDone"."createdAt" AS "lastCompletedAt"',
+            ['openTaskCount' =&gt; $openTaskCount],
+        )
+        -&gt;joinedWith('task lastDone', [
+            '"lastDone"."taskUUID" = ({#::#})' =&gt; $latestCompletedTask,
+        ], method: 'leftJoin')
+        -&gt;matching(['project.isPublic' =&gt; true])
+        -&gt;sortedBy(['project.code' =&gt; 'asc', 'project.projectUUID' =&gt; 'asc'])
+        -&gt;limitedTo(20);
+
+    if ($includeDetails) {
+        $projects-&gt;with([
+            'manager' =&gt; static fn() =&gt; One::of(Managers::fetch(['name'])),
+            'recentOpenTasks' =&gt; static fn() =&gt; Many::of(
+                Tasks::fetch(['taskUUID', 'title', 'createdAt'])
+                    -&gt;matching([
+                        'task.isPublic' =&gt; true,
+                        'task.completed' =&gt; false,
+                        '"task"."createdAt" &gt;= COALESCE("lastDone"."createdAt", \'-infinity\'::timestamptz)',
+                    ])
+                    -&gt;sortedBy(['createdAt' =&gt; 'desc', 'taskUUID' =&gt; 'desc'])
+                    -&gt;limitedTo(3),
+            ),
+        ]);
+    }
+
+    return $projects-&gt;asTable();
+}</code></pre>
+</div>
+      <ol>
+        <li><code>selecting()</code> embeds the correlated <code>COUNT(*)</code> builder as <code>openTaskCount</code>. It counts all open public tasks for that project.</li>
+        <li><code>joinedWith()</code> embeds the latest completed task subquery in the <code>ON</code> condition via <code>{#::#}</code>. The subquery picks one task UUID with a deterministic order, so the left join preserves one row per project.</li>
+        <li><code>with()</code> adds the relations only when details are requested. The task relation uses the joined completion date as its cutoff. For a project with no completed public task, the cutoff is unbounded.</li>
+      </ol>
+      <p>Call <code>projectDashboard(false)</code> for summary rows and <code>projectDashboard(true)</code> when you need the nested values. Each call executes one statement. To exercise the cutoff with the sample data, add a public completion and a later open task for ALPHA. The existing older task counts toward <code>openTaskCount</code>, and the newer task appears in <code>recentOpenTasks</code>.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Optional SQL · add a public milestone and a later open task for ALPHA</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>INSERT INTO task ("taskUUID", "projectUUID", title, "createdAt", completed, "isPublic")
+VALUES
+    ('40000000-0000-4000-8000-000000000004',
+     '20000000-0000-4000-8000-000000000001',
+     'Completed milestone', '2026-01-03T09:00:00Z', true, true),
+    ('40000000-0000-4000-8000-000000000005',
+     '20000000-0000-4000-8000-000000000001',
+     'Next after milestone', '2026-01-04T09:00:00Z', false, true);</code></pre>
+</div>
+      <p>See <a href="../compose-queries/#advanced">composing SQL builders</a> for the subquery placeholder and <a href="https://github.com/f4php/relentity#joining-tables">Relentity’s join reference</a> for the join methods.</p>
     </section>
     <section class="recipe-resources" id="references">
       <h2>References</h2>

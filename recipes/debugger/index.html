@@ -45,9 +45,10 @@
             <li><a href="../url-validation/">Validate URL path parameters</a></li>
         <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
         <li><a href="../response-formats/">Choose a route’s response format</a></li>
+        <li><a href="../response-metadata/">Pass HTML metadata and JSON headers</a></li>
             <li><a href="../route-groups/">Group related routes</a></li>
-            <li><a href="../before-middleware/">Run before middleware</a></li>
-            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../before-middleware/">Run before() middleware</a></li>
+            <li><a href="../after-middleware/">Run after() middleware</a></li>
             <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
             <li><a href="../debugger/" aria-current="page">Inspect a request with the debugger</a></li>
             <li><a href="../pagination/">Filter and paginate a list</a></li>
@@ -107,7 +108,7 @@ final class ProjectsModule implements ModuleInterface
 
     public function __construct(CoreApiInterface &amp;$f4)
     {
-        $f4-&gt;addRoute(Route::get('/projects.json', function (
+        $route = Route::get('/projects.json', function (
             #[CastInt, Min(0)] int $offset = 0,
         ) use ($f4): array {
             $filter = ['isPublic' =&gt; true];
@@ -126,7 +127,9 @@ final class ProjectsModule implements ModuleInterface
                 'projects' =&gt; $projects,
                 'total' =&gt; (int) Projects::count()-&gt;matching($filter)-&gt;asValue(),
             ];
-        }));
+        });
+
+        $f4-&gt;addRoute($route);
     }
 }</code></pre>
 </div>

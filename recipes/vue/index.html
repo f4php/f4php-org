@@ -43,9 +43,10 @@
             <li><a href="../url-validation/">Validate URL path parameters</a></li>
             <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
             <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../response-metadata/">Pass HTML metadata and JSON headers</a></li>
             <li><a href="../route-groups/">Group related routes</a></li>
-            <li><a href="../before-middleware/">Run before middleware</a></li>
-            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../before-middleware/">Run before() middleware</a></li>
+            <li><a href="../after-middleware/">Run after() middleware</a></li>
             <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
             <li><a href="../debugger/">Inspect a request with the debugger</a></li>
             <li><a href="../pagination/">Filter and paginate a list</a></li>
@@ -62,7 +63,7 @@
         <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>Vite + Vue</span></nav>
         <h1>Add Vue to a PHP page</h1>
         <p class="lede">Keep the project directory in server-rendered HTML and mount Vue where the page needs interactive behavior.</p>
-        <p class="prerequisites">Use <code>vite-plugin-f4</code> and <code>@vitejs/plugin-vue</code> in the Vite config. Both are set up in the <a href="https://github.com/f4php/f4">F4 starter</a>. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
+        <p class="prerequisites">Use <code>vite-plugin-f4</code> and <code>@vitejs/plugin-vue</code> in the Vite config. Register the JSON route in the <a href="../modules/#basic">module constructor</a>. Both are set up in the <a href="https://github.com/f4php/f4">F4 starter</a>. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
         <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
       </header>
     <section class="recipe-level" id="basic">
@@ -184,20 +185,18 @@ async function loadTasks() {
   <pre tabindex="0"><code>use F4\Core\Route;
 use F4\DB;
 
-$f4-&gt;addRoute(
-    Route::get('/projects/{projectUUID:uuid4}/tasks.json', function (string $projectUUID): array {
-        $visibleProject = DB::select('projectUUID')
-            -&gt;from('project')
-            -&gt;where(['projectUUID' =&gt; $projectUUID, 'isPublic' =&gt; true]);
+$route = Route::get('/projects/{projectUUID:uuid4}/tasks.json', function (string $projectUUID): array {
+    $visibleProject = DB::select('projectUUID')
+        -&gt;from('project')
+        -&gt;where(['projectUUID' =&gt; $projectUUID, 'isPublic' =&gt; true]);
 
-        return DB::select(['taskUUID', 'title'])
-            -&gt;from('task')
-            -&gt;where(['"projectUUID" IN ({#::#})' =&gt; $visibleProject, 'isPublic' =&gt; true])
-            -&gt;orderBy(['createdAt' =&gt; 'desc', 'taskUUID' =&gt; 'desc'])
-            -&gt;limit(5)
-            -&gt;asTable();
-    }),
-);</code></pre>
+    return DB::select(['taskUUID', 'title'])
+        -&gt;from('task')
+        -&gt;where(['"projectUUID" IN ({#::#})' =&gt; $visibleProject, 'isPublic' =&gt; true])
+        -&gt;orderBy(['createdAt' =&gt; 'desc', 'taskUUID' =&gt; 'desc'])
+        -&gt;limit(5)
+        -&gt;asTable();
+});</code></pre>
 </div>
       <p>F4 <a href="../response-formats/">selects the JSON emitter</a> from the <code>.json</code> request suffix. This example assumes a public flag on both tables. Use the same authorization and row filters as the hosting page if you adapt it to private data.</p>
     </section>

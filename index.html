@@ -58,15 +58,18 @@ final class ProjectsModule implements ModuleInterface
 
     public function __construct(CoreApiInterface &amp;$f4)
     {
-        $f4-&gt;addRoute(Route::get('/', fn(): array =&gt; []));
+        $homeRoute = Route::get('/', fn(): array =&gt; []);
 
-        $f4-&gt;addRoute(Route::get('/projects', fn(
+        $route = Route::get('/projects', fn(
             #[CastInt, Min(0)] int $offset = 0,
         ): array =&gt; Projects::fetch()
             -&gt;sortedBy(['projectUUID' =&gt; 'asc'])
             -&gt;limitedTo(self::DEFAULT_LIMIT, $offset)
             -&gt;asTable()
-        )-&gt;setTemplate('projects.pug'));
+        )-&gt;setTemplate('projects.pug');
+
+        $f4-&gt;addRoute($homeRoute);
+        $f4-&gt;addRoute($route);
     }
 }</code></pre>
           <div class="editor-caption"><a href="recipes/routes/#advanced">Declare a route</a><a href="recipes/modules/#basic">Register the module</a></div>
@@ -136,9 +139,10 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
             <li><a href="recipes/url-validation/">Validate URL path parameters</a></li>
             <li><a href="recipes/attribute-validation/">Validate input with PHP attributes</a></li>
             <li><a href="recipes/response-formats/">Choose a route’s response format</a></li>
+            <li><a href="recipes/response-metadata/">Pass HTML metadata and JSON headers</a></li>
             <li><a href="recipes/route-groups/">Group related routes</a></li>
-            <li><a href="recipes/before-middleware/">Run before middleware</a></li>
-            <li><a href="recipes/after-middleware/">Run after middleware</a></li>
+            <li><a href="recipes/before-middleware/">Run before() middleware</a></li>
+            <li><a href="recipes/after-middleware/">Run after() middleware</a></li>
             <li><a href="recipes/exception-handlers/">Handle exceptions with on()</a></li>
             <li><a href="recipes/debugger/">Inspect a request with the debugger</a></li>
             <li><a href="recipes/pagination/">Filter and paginate a list</a></li>
@@ -153,7 +157,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
           <div class="section-head">
             <div>
               <h2 id="recipes-title">Recipes</h2>
-              <p>Start with configuration and modules. Each recipe progresses from Basic to Sophisticated.</p>
+              <p>Start with configuration and modules. Selected recipes also include an Extreme example.</p>
             </div>
             <div class="recipe-filter" hidden>
               <label for="recipe-search" class="visually-hidden">Filter recipes</label>
@@ -175,7 +179,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
               <p>Register routes and middleware in a module’s constructor using the shared core API that F4 passes by reference.</p>
             </a>
           </article>
-          <article class="recipe-card" data-recipe="router routing HTTP GET validation attributes middleware handler response Pug template authorization endpoint">
+          <article class="recipe-card" data-recipe="router routing HTTP GET validation attributes middleware handler response Pug template authorization endpoint extreme">
             <a href="recipes/routes/">
               <span class="package-label">F4 Framework</span>
               <h3>Declare a route in one place</h3>
@@ -189,7 +193,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
               <p>Use named path filters to match the shape of an incoming URL and pass typed values to the handler.</p>
             </a>
           </article>
-          <article class="recipe-card" data-recipe="input validation attributes query JSON body parameter filters CastInt CastBool Filter ArrayKeys ArrayOf Custom IsUuid">
+          <article class="recipe-card" data-recipe="input validation attributes query JSON body parameter filters CastInt CastBool Filter ArrayKeys ArrayOf Custom IsUuid extreme">
             <a href="recipes/attribute-validation/">
               <span class="package-label">F4 Framework</span>
               <h3>Validate input with PHP attributes</h3>
@@ -203,7 +207,14 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
               <p>Serve HTML or JSON by URL suffix and control which response formats can match a route.</p>
             </a>
           </article>
-          <article class="recipe-card" data-recipe="route group routegroup path prefix namespace uuid path parameters shared feature module public admin HTML JSON">
+          <article class="recipe-card" data-recipe="response metadata meta HTML Pug title description JSON HTTP custom headers setMetaData withHeader getResponseFormat after middleware">
+            <a href="recipes/response-metadata/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Pass HTML metadata and JSON headers</h3>
+              <p>Give Pug templates page metadata and add custom HTTP headers to JSON responses.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="route group routegroup path prefix namespace uuid path parameters shared feature module public admin HTML JSON extreme">
             <a href="recipes/route-groups/">
               <span class="package-label">F4 Framework</span>
               <h3>Group related routes</h3>
@@ -213,14 +224,14 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
           <article class="recipe-card" data-recipe="before middleware request order authentication authorization access guards route group module pre-handler revalidation short circuit">
             <a href="recipes/before-middleware/">
               <span class="package-label">F4 Framework</span>
-              <h3>Run before middleware</h3>
+              <h3>Run before() middleware</h3>
               <p>Check access or prepare a request before the route handler runs. Attach the check to a route, a group, or the whole app.</p>
             </a>
           </article>
           <article class="recipe-card" data-recipe="after middleware response order HTTP headers response metadata cache-control private no-store route group module 404">
             <a href="recipes/after-middleware/">
               <span class="package-label">F4 Framework</span>
-              <h3>Run after middleware</h3>
+              <h3>Run after() middleware</h3>
               <p>Shape a response after a route runs. Set headers, add template metadata, or apply an app-wide fallback.</p>
             </a>
           </article>
@@ -252,7 +263,7 @@ $projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
               <p>Build SQL-shaped expressions in PHP and pass a builder into another query with a subquery placeholder.</p>
             </a>
           </article>
-          <article class="recipe-card" data-recipe="entity relentity ORM relations relationship eager loading on-demand joins associations one many lateral">
+          <article class="recipe-card" data-recipe="entity relentity ORM relations relationship eager loading on-demand joins associations one many lateral extreme">
             <a href="recipes/relations/">
               <span class="package-label">Relentity</span>
               <h3>Define and load relations</h3>
