@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>Register an application module | f4php recipes</title>
+  <meta name="description" content="Register routes and middleware in a module’s constructor using the shared core API that F4 passes by reference.">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script type="module" src="../../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../../"><img src="../../assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="../../#recipes" class="is-active">Recipes</a>
+        <a href="../../#packages">Packages</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main class="wrap recipe-page" id="main">
+    <aside class="contents">
+      <nav class="page-contents" aria-label="On this page">
+        <p class="contents-title">On this page</p>
+        <ul>
+          <li><a href="#basic">Basic</a></li>
+          <li><a href="#advanced">Advanced</a></li>
+          <li><a href="#sophisticated">Sophisticated</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Recipe index">
+        <p class="contents-title">Recipe index</p>
+        <ul>
+            <li><a href="../configuration/">Define app-wide configuration</a></li>
+            <li><a href="../modules/" aria-current="page">Register an application module</a></li>
+            <li><a href="../routes/">Declare a route in one place</a></li>
+            <li><a href="../url-validation/">Validate URL path parameters</a></li>
+            <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
+            <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../route-groups/">Group related routes</a></li>
+            <li><a href="../before-middleware/">Run before middleware</a></li>
+            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../pagination/">Filter and paginate a list</a></li>
+            <li><a href="../compose-queries/">Compose SQL queries</a></li>
+            <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
+            <li><a href="../vue/">Add Vue to a PHP page</a></li>
+        </ul>
+      </nav>
+    </aside>
+    <article>
+      <header class="recipe-intro">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>F4 Framework</span></nav>
+        <h1>Register an application module</h1>
+        <p class="lede">Register routes and middleware in a module’s constructor using the shared core API that F4 passes by reference.</p>
+        <p class="prerequisites">Start with the F4 starter and edit the active <a href="../configuration/">application configuration</a>.</p>
+        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
+      </header>
+    <section class="recipe-level" id="basic">
+      <span class="level-label">Basic</span>
+      <h2>Register your first route</h2>
+      <p>Implement <code>ModuleInterface</code> and add the module class to <code>Config::MODULES</code>. During startup F4 instantiates each listed module and passes its <code>CoreApiInterface</code> by reference. Keep the <code>&amp;</code> in the constructor signature.</p>
+<div class="code-block">
+  <div class="code-bar"><span>src/App/Projects/ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>&lt;?php
+
+namespace App\Projects;
+
+use F4\Core\{CoreApiInterface, Route};
+use F4\ModuleInterface;
+
+final class ProjectsModule implements ModuleInterface
+{
+    public function __construct(CoreApiInterface &amp;$f4)
+    {
+        $f4-&gt;addRoute(
+            Route::get('/projects', fn(): array =&gt; ['title' =&gt; 'Projects'])
+                -&gt;setTemplate('projects/index.pug'),
+        );
+    }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-bar"><span>Active F4\Config class · MODULES constant</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>public const array MODULES = [
+    \App\Tutorial\TutorialModule::class,
+    \App\Projects\ProjectsModule::class,
+];</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-bar"><span>templates/projects/index.pug</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>h1= $response['data']['title']</code></pre>
+</div>
+      <p>Keep any existing module entries you need. Visit <code>/projects</code> to try the route. The constructor registers the handler during startup, then F4 calls the handler when a request matches.</p>
+      <p>The starter maps <code>App\</code> to <code>src/App</code>. To put a module in a custom namespace, add a PSR-4 mapping under <code>autoload.psr-4</code> in <code>composer.json</code>.</p>
+<div class="code-block">
+  <div class="code-bar"><span>composer.json · excerpt</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>{
+  "autoload": {
+    "psr-4": {
+      "App\\": "src/App",
+      "Acme\\Backoffice\\": "src/Backoffice"
+    }
+  }
+}</code></pre>
+</div>
+      <p>With this mapping, put <code>Acme\Backoffice\ReportsModule</code> in <code>src/Backoffice/ReportsModule.php</code>, run <code>composer dump-autoload</code>, and add <code>\Acme\Backoffice\ReportsModule::class</code> to <code>Config::MODULES</code>.</p>
+    </section>
+    <section class="recipe-level" id="advanced">
+      <span class="level-label">Advanced</span>
+      <h2>Group routes for one feature</h2>
+      <p>As the feature grows, register a route group with a common path prefix. This group serves <code>/projects/</code> and <code>/projects/settings.json</code>, using the shared page size from the configuration recipe.</p>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · imports and constructor</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Config;
+use F4\Core\{CoreApiInterface, Route, RouteGroup};
+
+// Inside ProjectsModule:
+public function __construct(CoreApiInterface &amp;$f4)
+{
+    $group = RouteGroup::fromRoutes(
+        Route::get('/', fn(): array =&gt; ['title' =&gt; 'Projects'])
+            -&gt;setTemplate('projects/index.pug'),
+        Route::get('/settings.json', fn(): array =&gt; [
+            'pageSize' =&gt; Config::PROJECTS_PAGE_SIZE,
+        ]),
+    )-&gt;setPathPrefix('/projects');
+
+    $f4-&gt;addRouteGroup($group);
+}</code></pre>
+</div>
+      <p>Replace the Basic constructor with this one and update the imports at the top of the file. The group supplies the prefix for both route paths.</p>
+    </section>
+    <section class="recipe-level" id="sophisticated">
+      <span class="level-label">Sophisticated</span>
+      <h2>Share access rules across the group</h2>
+      <p>When every route in the group requires the same permission, register the check once with <code>before()</code>. Add a shared response policy with <code>after()</code> for the signed-in area.</p>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · additional imports</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\Exception\HttpException;
+use F4\Core\Response;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · before registering the group</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$group-&gt;before(function () use ($f4): void {
+    if ($f4-&gt;getSessionManager()-&gt;get('canReadProjects') !== true) {
+        throw new HttpException('Forbidden', 403);
+    }
+});
+
+$group-&gt;after(fn(Response $response): Response =&gt;
+    $response-&gt;withHeader('Cache-Control', 'private, no-store')
+);
+
+$f4-&gt;addRouteGroup($group);</code></pre>
+</div>
+      <p>This example assumes the app has sessions enabled and its sign-in flow sets <code>canReadProjects</code> after checking permission. Replace the final <code>$f4-&gt;addRouteGroup($group)</code> call from Advanced with this block. Keep individual row access rules in the query when permissions vary by project.</p>
+    </section>
+    <section class="recipe-resources" id="references">
+      <h2>References</h2>
+      <ul>
+        <li><a href="https://github.com/f4php/framework/blob/main/src/F4/ModuleInterface.php">ModuleInterface constructor signature</a></li>
+        <li><a href="https://github.com/f4php/framework/blob/main/src/F4/Core/CoreApiInterface.php">Core API available to modules</a></li>
+        <li><a href="https://github.com/f4php/f4/blob/main/src/App/Tutorial/TutorialModule.php">F4 starter tutorial module</a></li>
+        <li><a href="../routes/">Next recipe · Declare a route in one place</a></li>
+        <li><a href="../route-groups/">Route groups</a></li>
+        <li><a href="../before-middleware/">Before middleware</a></li>
+        <li><a href="../after-middleware/">After middleware</a></li>
+        <li><a href="../exception-handlers/">Exception handlers</a></li>
+      </ul>
+    </section>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="../../#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
+</body>
+</html>

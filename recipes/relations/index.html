@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>Define and load relations | f4php recipes</title>
+  <meta name="description" content="Declare table relationships once, choose what to load at the call site, and shape related rows for a particular view.">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script type="module" src="../../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../../"><img src="../../assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="../../#recipes" class="is-active">Recipes</a>
+        <a href="../../#packages">Packages</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main class="wrap recipe-page" id="main">
+    <aside class="contents">
+      <nav class="page-contents" aria-label="On this page">
+        <p class="contents-title">On this page</p>
+        <ul>
+          <li><a href="#basic">Basic</a></li>
+          <li><a href="#advanced">Advanced</a></li>
+          <li><a href="#sophisticated">Sophisticated</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Recipe index">
+        <p class="contents-title">Recipe index</p>
+        <ul>
+            <li><a href="../configuration/">Define app-wide configuration</a></li>
+            <li><a href="../modules/">Register an application module</a></li>
+            <li><a href="../routes/">Declare a route in one place</a></li>
+            <li><a href="../url-validation/">Validate URL path parameters</a></li>
+            <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
+            <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../route-groups/">Group related routes</a></li>
+            <li><a href="../before-middleware/">Run before middleware</a></li>
+            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../pagination/">Filter and paginate a list</a></li>
+            <li><a href="../compose-queries/">Compose SQL queries</a></li>
+            <li><a href="../relations/" aria-current="page">Define and load relations</a></li>
+            <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
+            <li><a href="../vue/">Add Vue to a PHP page</a></li>
+        </ul>
+      </nav>
+    </aside>
+    <article>
+      <header class="recipe-intro">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>Relentity</span></nav>
+        <h1>Define and load relations</h1>
+        <p class="lede">Declare table relationships once, choose what to load at the call site, and shape related rows for a particular view.</p>
+        <p class="prerequisites">Use PostgreSQL and <code>composer require f4php/relentity</code>. See the <a href="https://github.com/f4php/relentity#installation">installation reference</a> for PHP and adapter requirements. <code>Managers</code> maps to <code>manager</code> with primary key <code>managerUUID</code>. <code>Tasks</code> maps to <code>task</code> with primary key <code>taskUUID</code> and foreign key <code>projectUUID</code>. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
+        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
+      </header>
+    <section class="recipe-level" id="basic">
+      <span class="level-label">Basic</span>
+      <h2>Map a table and fetch its rows</h2>
+      <p>Give the entity a table and primary key. Use a projection to give the project listing a small, explicit result shape.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Projects.php and its caller</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Relentity\AbstractRelentity;
+
+class Projects extends AbstractRelentity
+{
+    public const string TABLE_NAME = 'project';
+    public const string PRIMARY_KEY = 'projectUUID';
+}
+
+$projects = Projects::fetch(['projectUUID', 'code'])
+    -&gt;sortedBy(['code' =&gt; 'asc', 'projectUUID' =&gt; 'asc'])
+    -&gt;limitedTo(20)
+    -&gt;asTable();</code></pre>
+</div>
+    </section>
+    <section class="recipe-level" id="advanced">
+      <span class="level-label">Advanced</span>
+      <h2>Request a declared relation</h2>
+      <p>Declare the manager on the entity. Relentity infers the join from <code>project.managerUUID</code> to <code>manager.managerUUID</code>. Call <code>with('manager')</code> when the result needs the nested row.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Projects.php and its caller</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Relentity\AbstractRelentity;
+use F4\Relentity\Relation\One;
+
+class Projects extends AbstractRelentity
+{
+    public const string TABLE_NAME = 'project';
+    public const string PRIMARY_KEY = 'projectUUID';
+    public const array RELATIONS = [
+        'manager' =&gt; static function () {
+            return One::of(Managers::class);
+        },
+    ];
+}
+
+$projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
+</div>
+      <p>Each row contains <code>manager</code>, which is <code>null</code> when there is no match. Plain <code>fetch()</code> leaves this relation out.</p>
+    </section>
+    <section class="recipe-level" id="sophisticated">
+      <span class="level-label">Sophisticated</span>
+      <h2>Limit a related collection per project</h2>
+      <p>A dashboard needs the latest three tasks for each project. Add a relation for this query whose target chooses the fields, ordering, and per-project limit.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Project dashboard · PHP</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Relentity\Relation\Many;
+
+$projects = Projects::fetch(['projectUUID', 'code'])
+    -&gt;with([
+        'manager',
+        'recentTasks' =&gt; static fn() =&gt; Many::of(
+            Tasks::fetch(['taskUUID', 'title', 'createdAt'])
+                -&gt;sortedBy(['createdAt' =&gt; 'desc', 'taskUUID' =&gt; 'desc'])
+                -&gt;limitedTo(3),
+        ),
+    ])
+    -&gt;sortedBy(['code' =&gt; 'asc', 'projectUUID' =&gt; 'asc'])
+    -&gt;limitedTo(20)
+    -&gt;asTable();</code></pre>
+</div>
+      <p>You still get one result row per project. Iterate with <code>$project['recentTasks'] ?? []</code> so a project without tasks works too.</p>
+    </section>
+    <section class="recipe-resources" id="references">
+      <h2>References</h2>
+      <ul>
+        <li><a href="https://github.com/f4php/relentity#declaring-relations">Relentity relation declarations</a></li>
+        <li><a href="https://github.com/f4php/relentity#choosing-relations-per-query">Relentity per-query relations</a></li>
+        <li><a href="../compose-queries/">Compose the underlying SQL</a></li>
+      </ul>
+    </section>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="../../#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>Add Vue to a PHP page | f4php recipes</title>
+  <meta name="description" content="Keep the project directory in server-rendered HTML and mount Vue where the page needs interactive behavior.">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script type="module" src="../../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../../"><img src="../../assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="../../#recipes" class="is-active">Recipes</a>
+        <a href="../../#packages">Packages</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main class="wrap recipe-page" id="main">
+    <aside class="contents">
+      <nav class="page-contents" aria-label="On this page">
+        <p class="contents-title">On this page</p>
+        <ul>
+          <li><a href="#basic">Basic</a></li>
+          <li><a href="#advanced">Advanced</a></li>
+          <li><a href="#sophisticated">Sophisticated</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Recipe index">
+        <p class="contents-title">Recipe index</p>
+        <ul>
+            <li><a href="../configuration/">Define app-wide configuration</a></li>
+            <li><a href="../modules/">Register an application module</a></li>
+            <li><a href="../routes/">Declare a route in one place</a></li>
+            <li><a href="../url-validation/">Validate URL path parameters</a></li>
+            <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
+            <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../route-groups/">Group related routes</a></li>
+            <li><a href="../before-middleware/">Run before middleware</a></li>
+            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../pagination/">Filter and paginate a list</a></li>
+            <li><a href="../compose-queries/">Compose SQL queries</a></li>
+            <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
+            <li><a href="../vue/" aria-current="page">Add Vue to a PHP page</a></li>
+        </ul>
+      </nav>
+    </aside>
+    <article>
+      <header class="recipe-intro">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>Vite + Vue</span></nav>
+        <h1>Add Vue to a PHP page</h1>
+        <p class="lede">Keep the project directory in server-rendered HTML and mount Vue where the page needs interactive behavior.</p>
+        <p class="prerequisites">Use <code>vite-plugin-f4</code> and <code>@vitejs/plugin-vue</code> in the Vite config. Both are set up in the <a href="https://github.com/f4php/f4">F4 starter</a>. <a href="../../examples/projects.sql" download>Example schema and data</a>.</p>
+        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
+      </header>
+    <section class="recipe-level" id="basic">
+      <span class="level-label">Basic</span>
+      <h2>Mount a component beside the content</h2>
+      <p>Render project rows in Pug. Register a Vue component with <code>vite:resource</code> and select an empty mount point; <code>vite:bundle</code> emits the scripts for that bundle.</p>
+<div class="code-block">
+  <div class="code-bar"><span>templates/projects/index.pug</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>vite:resource(src="./CopyLink.vue" name="CopyLink" element="#copy-link" bundle="projects")
+
+html
+  head
+    title Projects
+    vite:bundle(name="projects")
+  body
+    h1 Projects
+    ul
+      each $project in $response['data']
+        li= $project['code']
+    #copy-link</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-bar"><span>templates/projects/CopyLink.vue</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>&lt;script setup&gt;
+import { ref } from 'vue';
+
+const status = ref('');
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    status.value = 'Link copied';
+  } catch {
+    status.value = 'Copy the link from the address bar';
+  }
+}
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;button type="button" @click="copyLink"&gt;Copy page link&lt;/button&gt;
+  &lt;span role="status"&gt;{{ status }}&lt;/span&gt;
+&lt;/template&gt;</code></pre>
+</div>
+    </section>
+    <section class="recipe-level" id="advanced">
+      <span class="level-label">Advanced</span>
+      <h2>Reuse a widget as a custom element</h2>
+      <p>When every project row needs the same control, register a Vue custom element and pass each row’s link as a prop.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Pug template · excerpts</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>vite:resource(src="./CopyLink.ce.vue" name="CopyLink" custom-element="copy-project-link" bundle="projects")
+
+//- Inside the server-rendered list:
+each $project in $response['data']
+  li
+    - $url = '/projects/' . rawurlencode($project['projectUUID'])
+    a(href=$url)= $project['code']
+    copy-project-link(url=$url)</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-bar"><span>CopyLink.ce.vue · changes to the Basic component</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>const props = defineProps({ url: { type: String, required: true } });
+
+// In copyLink(), pass the absolute link to writeText():
+await navigator.clipboard.writeText(new URL(props.url, window.location.origin).href);</code></pre>
+</div>
+      <p>The existing bundle still loads in the page head. The project link is usable as soon as the server HTML arrives.</p>
+    </section>
+    <section class="recipe-level" id="sophisticated">
+      <span class="level-label">Sophisticated</span>
+      <h2>Load optional data from a JSON route</h2>
+      <p>For a public project page, load recent tasks when the reader asks for them. The primary project information stays in PHP-rendered HTML. Add a second Vue mount with the same bundle and pass the JSON URL as a <code>data-url</code> attribute. The Vite plugin passes the mount element’s dataset to Vue as props.</p>
+<div class="code-block">
+  <div class="code-bar"><span>Pug template · project detail excerpts</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>vite:resource(src="./RecentTasks.vue" name="RecentTasks" element="#recent-tasks" bundle="projects")
+
+//- Beside the server-rendered project details:
+- $tasksUrl = '/projects/' . rawurlencode($project['projectUUID']) . '/tasks.json'
+#recent-tasks(data-url=$tasksUrl)</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-bar"><span>RecentTasks.vue</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>&lt;script setup&gt;
+import { ref } from 'vue';
+
+const rows = ref(null);
+const loading = ref(false);
+const error = ref('');
+const props = defineProps({ url: { type: String, required: true } });
+
+async function loadTasks() {
+  loading.value = true;
+  error.value = '';
+
+  try {
+    const response = await fetch(props.url);
+    if (!response.ok) throw new Error('Request failed');
+    rows.value = await response.json();
+  } catch {
+    error.value = 'Could not load tasks. Try again.';
+  } finally {
+    loading.value = false;
+  }
+}
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;button v-if="rows === null" type="button" :disabled="loading" @click="loadTasks"&gt;
+    {{ loading ? 'Loading…' : 'Show recent tasks' }}
+  &lt;/button&gt;
+  &lt;p v-if="error" role="status"&gt;{{ error }}&lt;/p&gt;
+  &lt;ul v-if="rows?.length"&gt;
+    &lt;li v-for="task in rows" :key="task.taskUUID"&gt;{{ task.title }}&lt;/li&gt;
+  &lt;/ul&gt;
+  &lt;p v-else-if="rows !== null" role="status"&gt;No recent tasks&lt;/p&gt;
+&lt;/template&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · JSON endpoint</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\Route;
+use F4\DB;
+
+$f4-&gt;addRoute(
+    Route::get('/projects/{projectUUID:uuid4}/tasks.json', function (string $projectUUID): array {
+        $visibleProject = DB::select('projectUUID')
+            -&gt;from('project')
+            -&gt;where(['projectUUID' =&gt; $projectUUID, 'isPublic' =&gt; true]);
+
+        return DB::select(['taskUUID', 'title'])
+            -&gt;from('task')
+            -&gt;where(['"projectUUID" IN ({#::#})' =&gt; $visibleProject, 'isPublic' =&gt; true])
+            -&gt;orderBy(['createdAt' =&gt; 'desc', 'taskUUID' =&gt; 'desc'])
+            -&gt;limit(5)
+            -&gt;asTable();
+    }),
+);</code></pre>
+</div>
+      <p>F4 <a href="../response-formats/">selects the JSON emitter</a> from the <code>.json</code> request suffix. This example assumes a public flag on both tables. Use the same authorization and row filters as the hosting page if you adapt it to private data.</p>
+    </section>
+    <section class="recipe-resources" id="references">
+      <h2>References</h2>
+      <ul>
+        <li><a href="https://github.com/f4php/vite-plugin-f4#pug-tag-workflow">Vite resource and bundle tags</a></li>
+        <li><a href="https://github.com/f4php/f4/blob/main/vite.config.js">F4’s Vue and Vite configuration</a></li>
+        <li><a href="../routes/">Declare the PHP route</a></li>
+      </ul>
+    </section>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="../../#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
+</body>
+</html>

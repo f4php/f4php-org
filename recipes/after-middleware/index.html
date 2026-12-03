@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>Run after middleware | f4php recipes</title>
+  <meta name="description" content="Shape a response after a route runs. Set headers, add template metadata, or apply an app-wide fallback.">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script type="module" src="../../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../../"><img src="../../assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="../../#recipes" class="is-active">Recipes</a>
+        <a href="../../#packages">Packages</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main class="wrap recipe-page" id="main">
+    <aside class="contents">
+      <nav class="page-contents" aria-label="On this page">
+        <p class="contents-title">On this page</p>
+        <ul>
+          <li><a href="#execution-order">Execution order</a></li>
+          <li><a href="#basic">Basic</a></li>
+          <li><a href="#advanced">Advanced</a></li>
+          <li><a href="#sophisticated">Sophisticated</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Recipe index">
+        <p class="contents-title">Recipe index</p>
+        <ul>
+            <li><a href="../configuration/">Define app-wide configuration</a></li>
+            <li><a href="../modules/">Register an application module</a></li>
+            <li><a href="../routes/">Declare a route in one place</a></li>
+            <li><a href="../url-validation/">Validate URL path parameters</a></li>
+            <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
+            <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../route-groups/">Group related routes</a></li>
+            <li><a href="../before-middleware/">Run before middleware</a></li>
+            <li><a href="../after-middleware/" aria-current="page">Run after middleware</a></li>
+            <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../pagination/">Filter and paginate a list</a></li>
+            <li><a href="../compose-queries/">Compose SQL queries</a></li>
+            <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
+            <li><a href="../vue/">Add Vue to a PHP page</a></li>
+        </ul>
+      </nav>
+    </aside>
+    <article>
+      <header class="recipe-intro">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>F4 Framework</span></nav>
+        <h1>Run after middleware</h1>
+        <p class="lede">Shape a response after a route runs. Set headers, add template metadata, or apply an app-wide fallback.</p>
+        <p class="prerequisites">Put the imports at the top of a <a href="../modules/#basic">module file</a> and register the middleware in its constructor.</p>
+        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a></nav>
+      </header>
+    <section class="recipe-level" id="execution-order">
+      <h2>Execution order</h2>
+      <p>After the handler returns, the response flows from route <code>after()</code> through group <code>after()</code> to app-wide <code>$f4-&gt;after()</code>. The response emitter runs later. <a href="../before-middleware/#execution-order">Before middleware</a> runs from the app toward the route.</p>
+      <p>An after callback receives <code>($response, $request, $context)</code>. The context is the group at group scope, the route at route scope, and the final matched route or <code>null</code> at app scope. Return the updated response when using methods such as <code>withHeader()</code>, which return a new instance.</p>
+      <p>An early response returned by route <code>before()</code> skips the route’s <code>after()</code>. An exception skips the remaining after callbacks in the scope it exits. If an <a href="../exception-handlers/">exception handler</a> handles it, outer after callbacks may still run.</p>
+    </section>
+    <section class="recipe-level" id="basic">
+      <span class="level-label">Basic</span>
+      <h2>Set a header on one route</h2>
+      <p>Give a public project listing a short cache lifetime when every caller can receive the same published data. The handler builds the result and the after callback sets its HTTP header.</p>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · imports and registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\{ResponseInterface, Route};
+
+$f4-&gt;addRoute(
+    Route::get('/projects/public.json', fn(): array =&gt; Projects::fetch(['projectUUID', 'code'])
+        -&gt;matching(['isPublic' =&gt; true])
+        -&gt;sortedBy(['code' =&gt; 'asc', 'projectUUID' =&gt; 'asc'])
+        -&gt;limitedTo(20)
+        -&gt;asTable()
+    )-&gt;after(fn(ResponseInterface $response): ResponseInterface =&gt;
+        $response-&gt;withHeader('Cache-Control', 'public, max-age=60')
+    ),
+);</code></pre>
+</div>
+      <p>This uses the <a href="../relations/">Projects entity</a>. Callbacks can also read the handler’s output with <code>getData()</code> or pass template-only values with <code>setMetaData()</code>.</p>
+    </section>
+    <section class="recipe-level" id="advanced">
+      <span class="level-label">Advanced</span>
+      <h2>Apply a policy to one group</h2>
+      <p>Apply <code>private, no-store</code> to the responses from a <a href="../route-groups/#sophisticated">staff group</a>. A single callback covers both HTML and JSON routes within that group.</p>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · attach before registering the group</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\ResponseInterface;
+
+$management-&gt;after(fn(ResponseInterface $response): ResponseInterface =&gt;
+    $response-&gt;withHeader('Cache-Control', 'private, no-store')
+);</code></pre>
+</div>
+      <p>Add the rule to the group’s existing after callback if it already has one. Each route, group, and app has one after callback.</p>
+    </section>
+    <section class="recipe-level" id="sophisticated">
+      <span class="level-label">Sophisticated</span>
+      <h2>Render a fallback from an app module</h2>
+      <p>A module can register an app-wide response callback on the shared API. Give an unmatched request a 404 response with the page or JSON body appropriate to its format.</p>
+<div class="code-block">
+  <div class="code-bar"><span>App module · imports and constructor registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\{RequestInterface, ResponseInterface, Route};
+
+$f4-&gt;after(function (
+    ResponseInterface $response,
+    RequestInterface $request,
+    ?Route $route,
+): ResponseInterface {
+    if ($route !== null || $response-&gt;getStatusCode() !== 200) {
+        return $response;
+    }
+
+    $response = $response-&gt;withStatus(404);
+
+    return match ($response-&gt;getResponseFormat()) {
+        'text/html' =&gt; $response-&gt;setTemplate('404.pug'),
+        'application/json' =&gt; $response-&gt;setData(['error' =&gt; 'Not found']),
+        default =&gt; $response,
+    };
+});</code></pre>
+</div>
+      <p>The starter includes <code>templates/404.pug</code>. The third argument is <code>null</code> when no route matches. <code>$f4-&gt;after()</code> covers the whole app even from a feature module. Use a group callback for a module’s own routes.</p>
+    </section>
+    <section class="recipe-resources" id="references">
+      <h2>References</h2>
+      <ul>
+        <li><a href="https://github.com/f4php/framework/blob/main/src/F4/Core/Router.php">Router and app-wide middleware</a></li>
+        <li><a href="https://github.com/f4php/framework/blob/main/src/F4/Core/ResponseMiddleware.php">Response middleware callback arguments</a></li>
+        <li><a href="../before-middleware/">Before middleware</a></li>
+        <li><a href="../exception-handlers/">Exception handlers</a></li>
+      </ul>
+    </section>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="../../#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
+</body>
+</html>

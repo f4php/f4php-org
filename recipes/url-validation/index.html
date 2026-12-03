@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>Validate URL path parameters | f4php recipes</title>
+  <meta name="description" content="Use named path filters to match the shape of an incoming URL and pass typed values to the handler.">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script type="module" src="../../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../../"><img src="../../assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="../../#recipes" class="is-active">Recipes</a>
+        <a href="../../#packages">Packages</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main class="wrap recipe-page" id="main">
+    <aside class="contents">
+      <nav class="page-contents" aria-label="On this page">
+        <p class="contents-title">On this page</p>
+        <ul>
+          <li><a href="#basic">Basic</a></li>
+          <li><a href="#advanced">Advanced</a></li>
+          <li><a href="#sophisticated">Sophisticated</a></li>
+          <li><a href="#filter-reference">Filter reference</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Recipe index">
+        <p class="contents-title">Recipe index</p>
+        <ul>
+            <li><a href="../configuration/">Define app-wide configuration</a></li>
+            <li><a href="../modules/">Register an application module</a></li>
+            <li><a href="../routes/">Declare a route in one place</a></li>
+            <li><a href="../url-validation/" aria-current="page">Validate URL path parameters</a></li>
+            <li><a href="../attribute-validation/">Validate input with PHP attributes</a></li>
+            <li><a href="../response-formats/">Choose a route’s response format</a></li>
+            <li><a href="../route-groups/">Group related routes</a></li>
+            <li><a href="../before-middleware/">Run before middleware</a></li>
+            <li><a href="../after-middleware/">Run after middleware</a></li>
+            <li><a href="../exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="../pagination/">Filter and paginate a list</a></li>
+            <li><a href="../compose-queries/">Compose SQL queries</a></li>
+            <li><a href="../relations/">Define and load relations</a></li>
+            <li><a href="../conceal-columns/">Conceal sensitive columns</a></li>
+            <li><a href="../vue/">Add Vue to a PHP page</a></li>
+        </ul>
+      </nav>
+    </aside>
+    <article>
+      <header class="recipe-intro">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../#recipes">Recipes</a><span aria-hidden="true">/</span><span>F4 Framework</span></nav>
+        <h1>Validate URL path parameters</h1>
+        <p class="lede">Use named path filters to match the shape of an incoming URL and pass typed values to the handler.</p>
+        <p class="prerequisites">Register the examples in the <a href="../modules/#basic">Projects module</a>. Use the <a href="../relations/">Projects entity</a> and <a href="../../examples/projects.sql" download>example schema and data</a>.</p>
+        <nav class="level-nav" aria-label="Recipe levels"><a href="#basic">Basic</a><a href="#advanced">Advanced</a><a href="#sophisticated">Sophisticated</a><a href="#filter-reference">Filter reference</a></nav>
+      </header>
+    <section class="recipe-level" id="basic">
+      <span class="level-label">Basic</span>
+      <h2>Require a UUID-shaped project path</h2>
+      <p>Name the capture after the handler parameter. With <code>uuid4</code>, the router checks the version and variant before it runs the handler. Use the <a href="../relations/">Projects entity</a> for the lookup.</p>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · imports and registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\Exception\HttpException;
+use F4\Core\Route;
+
+$f4-&gt;addRoute(
+    Route::get('/projects/{projectUUID:uuid4}.json', function (string $projectUUID): array {
+        return Projects::fetch(['projectUUID', 'code'])
+            -&gt;matching(['projectUUID' =&gt; $projectUUID, 'isPublic' =&gt; true])
+            -&gt;asRow()
+            ?? throw new HttpException('Project not found', 404);
+    }),
+);</code></pre>
+</div>
+      <p>Try <code>/projects/20000000-0000-4000-8000-000000000001.json</code> with the <a href="../../examples/projects.sql" download>example data</a>. A path such as <code>/projects/invalid.json</code> skips this route. A valid UUID can still fail the project lookup and produce a 404 from the handler.</p>
+    </section>
+    <section class="recipe-level" id="advanced">
+      <span class="level-label">Advanced</span>
+      <h2>Match a project code with a pattern</h2>
+      <p>Use <code>regexp(…)</code> for a domain-specific shape. This example accepts uppercase project codes of at least two characters. Characters after the first can also be digits or hyphens.</p>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · imports and registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\Exception\HttpException;
+use F4\Core\Route;
+
+$f4-&gt;addRoute(
+    Route::get('/projects/by-code/{code:regexp([A-Z][A-Z0-9-]+)}.json', function (string $code): array {
+        return Projects::fetch(['projectUUID', 'code'])
+            -&gt;matching(['code' =&gt; $code, 'isPublic' =&gt; true])
+            -&gt;asRow()
+            ?? throw new HttpException('Project not found', 404);
+    }),
+);</code></pre>
+</div>
+      <p><code>/projects/by-code/ALPHA.json</code> matches the declaration. Write the pattern without <code>/</code> delimiters and escape any literal slash in it. The route wrapper captures the matched code for <code>$code</code>.</p>
+    </section>
+    <section class="recipe-level" id="sophisticated">
+      <span class="level-label">Sophisticated</span>
+      <h2>Apply a range after matching the path</h2>
+      <p>Use <code>int</code> for the path shape and <a href="../attribute-validation/">attributes</a> for the allowed range. Signed integers match this route. The attributes then require a page between 1 and 1000.</p>
+<div class="code-block">
+  <div class="code-bar"><span>ProjectsModule.php · imports and registration</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>use F4\Core\{RequestInterface, ResponseInterface, Route};
+use F4\Core\Validator\{
+    IsGreaterThanOrEqual,
+    IsLessThanOrEqual,
+    ValidationFailedException,
+};
+
+$f4-&gt;addRoute(
+    Route::get('/projects/page/{page:int}.json', function (
+        #[IsGreaterThanOrEqual(1), IsLessThanOrEqual(1000)]
+        int $page,
+    ): array {
+        return Projects::fetch(['projectUUID', 'code'])
+            -&gt;matching(['isPublic' =&gt; true])
+            -&gt;sortedBy(['code' =&gt; 'asc', 'projectUUID' =&gt; 'asc'])
+            -&gt;limitedTo(20, ($page - 1) * 20)
+            -&gt;asTable();
+    })-&gt;on(ValidationFailedException::class, static fn(
+        ValidationFailedException $exception,
+        RequestInterface $request,
+        ResponseInterface $response,
+    ): ResponseInterface =&gt; $response
+        -&gt;withStatus(400)
+        -&gt;setData(['error' =&gt; 'Page must be between 1 and 1000']),
+    ),
+);</code></pre>
+</div>
+      <p><code>/projects/page/abc.json</code> fails path matching. <code>/projects/page/0.json</code> matches as an integer, then returns 400 from the <a href="../exception-handlers/">validation exception handler</a>.</p>
+    </section>
+    <section class="recipe-level" id="filter-reference">
+      <h2 id="url-filter-reference-title">URL filter reference</h2>
+      <p>Use <code>{name:type}</code> in a route path. Unqualified <code>{name}</code> uses <code>string</code>. These are the filters recognized by the current router.</p>
+      <table class="recipe-reference" aria-labelledby="url-filter-reference-title">
+        <thead><tr><th scope="col">Filter</th><th scope="col">Behavior</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>string</code></th><td>One nonempty segment. The handler receives a string.</td></tr>
+          <tr><th scope="row"><code>int</code></th><td>An optionally signed sequence of digits, cast to PHP <code>int</code>.</td></tr>
+          <tr><th scope="row"><code>float</code></th><td>An optionally signed number with digits before the decimal point and an optional fractional part, cast to PHP <code>float</code>.</td></tr>
+          <tr><th scope="row"><code>uuid</code></th><td>A hyphenated UUID-shaped string. Any version nibble is accepted.</td></tr>
+          <tr><th scope="row"><code>uuid4</code></th><td>A UUID string with the version 4 and variant bits checked.</td></tr>
+          <tr><th scope="row"><code>regexp(pattern)</code></th><td>A custom PCRE fragment without delimiters. The handler receives the whole capture as a string.</td></tr>
+          <tr><th scope="row"><code>any</code></th><td>A nonempty capture that can span multiple path segments.</td></tr>
+          <tr><th scope="row"><code>bool</code></th><td>The current implementation matches one character from <code>[true|false]</code>, so accepted values become <code>false</code>. For full boolean words, use <code>regexp(true|false)</code> and compare the captured string.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="recipe-resources" id="references">
+      <h2>References</h2>
+      <ul>
+        <li><a href="https://github.com/f4php/framework/blob/main/src/F4/Core/Route.php">Route path matching, capture and conversion</a></li>
+        <li><a href="../response-formats/">Route format suffixes</a></li>
+        <li><a href="../attribute-validation/">PHP parameter attributes</a></li>
+      </ul>
+    </section>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="../../#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
+</body>
+</html>

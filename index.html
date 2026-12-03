@@ -3,50 +3,317 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>F4 PHP — Under construction</title>
-  <style>
-    :root {
-      --bg: #ffffff;
-      --fg: #1f2328;
-      --muted: #6e7781;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0d1117;
-        --fg: #e6edf3;
-        --muted: #8b949e;
-      }
-    }
-    html, body {
-      height: 100%;
-      margin: 0;
-    }
-    body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 16px;
-      background: var(--bg);
-      color: var(--fg);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      text-align: center;
-    }
-    h1 {
-      margin: 0 0 0.25em;
-      font-size: 1.5rem;
-      font-weight: 600;
-    }
-    p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
-  </style>
+  <meta name="theme-color" content="#f8f6f1">
+  <title>f4php | PHP libraries and practical recipes</title>
+  <meta name="description" content="Build dynamic PHP sites with f4php. Explore practical recipes for F4 routes, f4php/db queries, Relentity, and Vue, from Basic to Sophisticated.">
+  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/site.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Under construction</h1>
-    <p>Please check back soon.</p>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./"><img src="assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="./" aria-current="page">Overview</a>
+        <a href="#recipes">Recipes</a>
+        <a href="#packages">Packages</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="homepage-title">
+      <div>
+        <span class="eyebrow">PHP libraries for web applications</span>
+        <h1 id="homepage-title">PHP you can <em>still read</em> <span>when the agent's done</span></h1>
+        <div class="hero-description">
+          <p>f4php brings routing, validation, SQL, and templates together. Its conventions help coding agents generate code that people can read and maintain.</p>
+        </div>
+        <div class="actions">
+          <a class="button button-primary" href="#recipes">Browse recipes</a>
+          <a class="button" href="#get-started">Get started</a>
+        </div>
+      </div>
+      <div class="editor">
+        <div aria-label="Code examples" hidden>
+          <button type="button" class="editor-tab" id="route-tab" aria-controls="route-preview" data-editor-tab>ProjectsModule.php</button>
+          <button type="button" class="editor-tab" id="projects-template-tab" aria-controls="projects-template-preview" data-editor-tab>projects.pug</button>
+          <button type="button" class="editor-tab" id="index-template-tab" aria-controls="index-template-preview" data-editor-tab>index.pug</button>
+          <button type="button" class="editor-tab" id="entity-tab" aria-controls="entity-preview" data-editor-tab>Projects.php</button>
+        </div>
+        <div class="editor-pane" id="route-preview">
+          <pre tabindex="0"><code>&lt;?php
+
+namespace App\Projects;
+
+use F4\Core\{CoreApiInterface, Route};
+use F4\Core\Validator\{CastInt, Min};
+use F4\ModuleInterface;
+
+final class ProjectsModule implements ModuleInterface
+{
+    public const int DEFAULT_LIMIT = 20;
+
+    public function __construct(CoreApiInterface &amp;$f4)
+    {
+        $f4-&gt;addRoute(Route::get('/', fn(): array =&gt; []));
+
+        $f4-&gt;addRoute(Route::get('/projects', fn(
+            #[CastInt, Min(0)] int $offset = 0,
+        ): array =&gt; Projects::fetch()
+            -&gt;sortedBy(['projectUUID' =&gt; 'asc'])
+            -&gt;limitedTo(self::DEFAULT_LIMIT, $offset)
+            -&gt;asTable()
+        )-&gt;setTemplate('projects.pug'));
+    }
+}</code></pre>
+          <div class="editor-caption"><a href="recipes/routes/#advanced">Declare a route</a><a href="recipes/modules/#basic">Register the module</a></div>
+        </div>
+        <div class="editor-pane" id="projects-template-preview" hidden>
+          <pre tabindex="0"><code>extends index.pug
+
+block title
+  | Projects
+
+block content
+  h1 Projects
+  - $projects = $response['data'] ?? []
+
+  if $projects
+    ul
+      each $project in $projects
+        li= $project['code']
+  else
+    p No projects yet.</code></pre>
+          <div class="editor-caption"><a href="recipes/routes/#basic">Render a route template</a><span>templates/projects.pug</span></div>
+        </div>
+        <div class="editor-pane" id="index-template-preview" hidden>
+          <pre tabindex="0"><code>doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title
+      block title
+        | Project directory
+  body
+    main
+      block content
+        h1 Project directory
+        a(href="/projects") Browse projects</code></pre>
+          <div class="editor-caption"><code>DEFAULT_TEMPLATE = 'index.pug'</code><a href="recipes/configuration/#basic">F4\Config</a></div>
+        </div>
+        <div class="editor-pane" id="entity-preview" hidden>
+          <pre tabindex="0"><code>use F4\Relentity\AbstractRelentity;
+use F4\Relentity\Relation\One;
+
+class Projects extends AbstractRelentity
+{
+    public const string TABLE_NAME = 'project';
+    public const string PRIMARY_KEY = 'projectUUID';
+    public const array RELATIONS = [
+        'manager' =&gt; static function () {
+            return One::of(Managers::class);
+        },
+    ];
+}
+
+$projects = Projects::fetch()-&gt;with('manager')-&gt;asTable();</code></pre>
+          <div class="editor-caption"><a href="recipes/relations/#advanced">Load relations</a><span>PHP</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="recipe-band" id="recipes" aria-labelledby="recipes-title">
+      <div class="wrap catalog">
+        <nav class="contents" aria-label="Recipe index">
+          <p class="contents-title">Recipe index</p>
+          <ul>
+            <li><a href="recipes/configuration/">Define app-wide configuration</a></li>
+            <li><a href="recipes/modules/">Register an application module</a></li>
+            <li><a href="recipes/routes/">Declare a route in one place</a></li>
+            <li><a href="recipes/url-validation/">Validate URL path parameters</a></li>
+            <li><a href="recipes/attribute-validation/">Validate input with PHP attributes</a></li>
+            <li><a href="recipes/response-formats/">Choose a route’s response format</a></li>
+            <li><a href="recipes/route-groups/">Group related routes</a></li>
+            <li><a href="recipes/before-middleware/">Run before middleware</a></li>
+            <li><a href="recipes/after-middleware/">Run after middleware</a></li>
+            <li><a href="recipes/exception-handlers/">Handle exceptions with on()</a></li>
+            <li><a href="recipes/pagination/">Filter and paginate a list</a></li>
+            <li><a href="recipes/compose-queries/">Compose SQL queries</a></li>
+            <li><a href="recipes/relations/">Define and load relations</a></li>
+            <li><a href="recipes/conceal-columns/">Conceal sensitive columns</a></li>
+            <li><a href="recipes/vue/">Add Vue to a PHP page</a></li>
+          </ul>
+        </nav>
+        <div>
+          <div class="section-head">
+            <div>
+              <h2 id="recipes-title">Recipes</h2>
+              <p>Start with configuration and modules. Each recipe progresses from Basic to Sophisticated.</p>
+            </div>
+            <div class="recipe-filter" hidden>
+              <label for="recipe-search" class="visually-hidden">Filter recipes</label>
+              <input id="recipe-search" type="search" placeholder="Filter recipes" data-recipe-filter>
+            </div>
+          </div>
+          <div class="recipe-grid" id="recipe-list">
+          <article class="recipe-card" data-recipe="config configuration immutable read-only constants abstractconfig environment composer loader bootstrap deploy F4_ENVIRONMENT">
+            <a href="recipes/configuration/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Define app-wide configuration</h3>
+              <p>Define immutable app settings as PHP class constants and choose an environment at startup.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="module modules core API CoreApiInterface F4 $f4 constructor reference wiring register boot route group path prefix request middleware application">
+            <a href="recipes/modules/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Register an application module</h3>
+              <p>Register routes and middleware in a module’s constructor using the shared core API that F4 passes by reference.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="router routing HTTP GET validation attributes middleware handler response Pug template authorization endpoint">
+            <a href="recipes/routes/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Declare a route in one place</h3>
+              <p>Keep the request inputs, query, response policy, and Pug template together in a project directory route.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="URL path parameters route filters typed placeholders regex regexp int float bool string any UUID uuid4">
+            <a href="recipes/url-validation/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Validate URL path parameters</h3>
+              <p>Use named path filters to match the shape of an incoming URL and pass typed values to the handler.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="input validation attributes query JSON body parameter filters CastInt CastBool Filter ArrayKeys ArrayOf Custom IsUuid">
+            <a href="recipes/attribute-validation/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Validate input with PHP attributes</h3>
+              <p>Cast, normalize, or reject route inputs with attributes declared on the handler’s parameters.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="emitter response formats HTML JSON format suffix extension Content-Type media type Accept allowlist strict matching default format">
+            <a href="recipes/response-formats/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Choose a route’s response format</h3>
+              <p>Serve HTML or JSON by URL suffix and control which response formats can match a route.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="route group routegroup path prefix namespace uuid path parameters shared feature module public admin HTML JSON">
+            <a href="recipes/route-groups/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Group related routes</h3>
+              <p>Give related routes a common URL prefix and attach behavior once for the whole group.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="before middleware request order authentication authorization access guards route group module pre-handler revalidation short circuit">
+            <a href="recipes/before-middleware/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Run before middleware</h3>
+              <p>Check access or prepare a request before the route handler runs. Attach the check to a route, a group, or the whole app.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="after middleware response order HTTP headers response metadata cache-control private no-store route group module 404">
+            <a href="recipes/after-middleware/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Run after middleware</h3>
+              <p>Shape a response after a route runs. Set headers, add template metadata, or apply an app-wide fallback.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="exception exceptions handler on() error handling propagation order instanceof recovery 404 503 redirect route group module">
+            <a href="recipes/exception-handlers/">
+              <span class="package-label">F4 Framework</span>
+              <h3>Handle exceptions with on()</h3>
+              <p>Turn exceptions raised during routing into responses at the route, group, or app level.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="search where offset page limit pagination cursor keyset ILIKE conditions count order by projects">
+            <a href="recipes/pagination/">
+              <span class="package-label">f4php/db</span>
+              <h3>Filter and paginate a list</h3>
+              <p>Add optional filters to a project list, share them with a total count, and use a cursor for a high-volume feed.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="SQL query builder bind placeholders where subquery CTE lateral PostgreSQL join correlated select">
+            <a href="recipes/compose-queries/">
+              <span class="package-label">f4php/db</span>
+              <h3>Compose SQL queries</h3>
+              <p>Build SQL-shaped expressions in PHP and pass a builder into another query with a subquery placeholder.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="entity relentity ORM relations relationship eager loading on-demand joins associations one many lateral">
+            <a href="recipes/relations/">
+              <span class="package-label">Relentity</span>
+              <h3>Define and load relations</h3>
+              <p>Declare table relationships once, choose what to load at the call site, and shape related rows for a particular view.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="conceal hiding sensitive columns password hash privacy DTO nested JSON projection DEFAULT_CONCEALING">
+            <a href="recipes/conceal-columns/">
+              <span class="package-label">Relentity</span>
+              <h3>Conceal sensitive columns</h3>
+              <p>Define a safe default for result rows, carry it into related records, and narrow what a public response exposes.</p>
+            </a>
+          </article>
+          <article class="recipe-card" data-recipe="Vue Vite JavaScript Pug template component custom web element SSR progressive enhancement API JSON">
+            <a href="recipes/vue/">
+              <span class="package-label">Vite + Vue</span>
+              <h3>Add Vue to a PHP page</h3>
+              <p>Keep the project directory in server-rendered HTML and mount Vue where the page needs interactive behavior.</p>
+            </a>
+          </article>
+          </div>
+          <p role="status" class="visually-hidden" data-filter-status></p>
+          <p class="filter-status" data-filter-empty hidden>No matching recipes. Try a package or technique, such as SQL or routing.</p>
+        </div>
+      </div>
+    </section>
+    <section class="wrap lower-section" id="get-started" aria-labelledby="start-title">
+      <div>
+        <h2 id="start-title">Get started</h2>
+        <p>Use the F4 starter to try the libraries together. Open <a href="http://localhost:5173">localhost:5173</a> for the included tutorial.</p>
+        <p>Requires PHP with <code>pgsql</code> and <code>mbstring</code>, Composer, Node.js with npm, and PostgreSQL. See the <a href="https://github.com/f4php/f4#requirements">starter requirements</a> for versions.</p>
+        <p>To try the recipes, load the <a href="examples/projects.sql" download>example schema and data</a> in an empty PostgreSQL database. The Relentity examples also use <code>composer require f4php/relentity</code>.</p>
+      </div>
+<div class="code-block">
+  <div class="code-bar"><span>Terminal</span><button class="copy" type="button" data-copy aria-label="Copy code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>composer create-project f4php/f4 myapp
+cd myapp
+npm run dev</code></pre>
+</div>
+    </section>
+    <section class="wrap lower-section" id="packages" aria-labelledby="packages-title">
+      <div>
+        <h2 id="packages-title">Packages</h2>
+        <p>Use the F4 starter for a new app, or add packages like <code>f4php/db</code> and <code>f4php/relentity</code> to an existing one.</p>
+      </div>
+      <ul class="package-list">
+          <li><a href="https://github.com/f4php/f4">f4php/f4</a><span>Application starter with a built-in tutorial.</span></li>
+          <li><a href="https://github.com/f4php/framework">f4php/framework</a><span>Routing, validation, middleware, and response rendering.</span></li>
+          <li><a href="https://github.com/f4php/db">f4php/db</a><span>SQL-shaped query builder with bind parameters and query composition.</span></li>
+          <li><a href="https://github.com/f4php/relentity">f4php/relentity</a><span>Entity defaults, on-demand relations, and field concealment.</span></li>
+          <li><a href="https://github.com/f4php/vite-plugin-f4">vite-plugin-f4</a><span>Vite bundles and Vue components for F4 templates.</span></li>
+      </ul>
+    </section>
+    <section class="wrap lower-section" id="about" aria-labelledby="about-title">
+      <h2 id="about-title">About</h2>
+      <div>
+        <p>F4 is a one-man project. If it’s made your work easier, starring the repositories you use is a simple way to show your appreciation.</p>
+        <p><a href="https://github.com/orgs/f4php/repositories">Find F4 repositories to star on GitHub</a></p>
+      </div>
+    </section>
   </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
 </body>
 </html>
