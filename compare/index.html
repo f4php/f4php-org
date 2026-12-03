@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <title>F4 compared with Laravel and Symfony | f4php</title>
+  <meta name="description" content="The tasks from the f4php recipes, written in F4, Laravel and Symfony side by side, with notes on where each one reads better.">
+  <link rel="icon" href="../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script type="module" src="../assets/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../"><img src="../assets/logo.svg" alt="f4php home" width="50" height="65"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="../">Overview</a>
+        <a href="../#recipes">Recipes</a>
+        <a href="../#packages">Packages</a>
+        <a href="./" aria-current="page">Compare</a>
+      </nav>
+      <a class="source-link" href="https://github.com/f4php">GitHub</a>
+    </div>
+  </header>
+  <main class="wrap compare-page" id="main">
+    <header class="recipe-intro">
+      <span class="eyebrow">Comparison</span>
+      <h1>F4, Laravel and Symfony, side by side</h1>
+      <p class="lede">The tasks from the recipes, written the way each framework’s own documentation would write them. Use it to judge where F4 reads better, and where an established framework already does the job with less code.</p>
+      <p class="prerequisites">Snippets use Laravel 12 and Symfony 7.4 LTS with Doctrine ORM. Imports and namespaces are left out of all three. Every snippet uses the <a href="../examples/projects.sql" download>recipe schema</a>: singular table names, camelCase columns and UUID keys. That matches F4’s defaults, so Laravel and Doctrine need a few mapping lines that a schema built for their conventions would not, and those lines are marked. The fewest lines don’t win on their own. The test is whether a PHP developer can read the code and tell what runs, and in what order, without opening another file.</p>
+    </header>
+
+    <section class="compare-section" id="summary" aria-labelledby="summary-title">
+      <h2 id="summary-title">At a glance</h2>
+      <p>Each row links to its comparison. The middle column names the framework whose version is shorter or clearer for that task.</p>
+      <div class="table-scroll">
+      <table class="recipe-reference compare-table">
+        <thead>
+          <tr><th scope="col">Task</th><th scope="col">Reads better in</th><th scope="col">Why</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><a href="#configuration">Read an app setting</a></th><td>F4</td><td>Typed constants that PHP and the IDE check, instead of string keys and casts.</td></tr>
+          <tr><th scope="row"><a href="#modules">Register a feature’s first route</a></th><td>Laravel, Symfony</td><td>Routes are found without a registration list.</td></tr>
+          <tr><th scope="row"><a href="#routes">Declare a route with its rules</a></th><td>F4, Symfony</td><td>Input, access and output rules sit on the route declaration.</td></tr>
+          <tr><th scope="row"><a href="#url-parameters">Match a typed path parameter</a></th><td>Even</td><td>F4 pins UUID versions inline; the others load the row for you.</td></tr>
+          <tr><th scope="row"><a href="#validation">Reject a malformed query parameter</a></th><td>Mixed</td><td>F4 and Symfony for scalar parameters, Laravel for nested arrays, Symfony for typed payloads.</td></tr>
+          <tr><th scope="row"><a href="#formats">Serve one list as HTML and JSON</a></th><td>F4</td><td>One handler serves HTML and JSON by URL suffix, with no branch.</td></tr>
+          <tr><th scope="row"><a href="#groups">Protect a group of staff routes</a></th><td>Even</td><td>All three attach shared rules once. Laravel has reusable middleware; F4 has inline closures.</td></tr>
+          <tr><th scope="row"><a href="#exceptions">Turn a missing project into a 404</a></th><td>Mixed</td><td>Symfony and Laravel for app-wide mappings, F4 for per-route or per-group handling.</td></tr>
+          <tr><th scope="row"><a href="#debugging">Inspect a request, its SQL and timing</a></th><td>Symfony</td><td>The most complete profiler. F4’s is built in and works on JSON URLs.</td></tr>
+          <tr><th scope="row"><a href="#queries">Filter, paginate and count a list</a></th><td>Laravel</td><td><code>paginate()</code> does the count, page math and links. F4 stays closest to SQL.</td></tr>
+          <tr><th scope="row"><a href="#relations">Load related rows with a per-project limit</a></th><td>F4</td><td>One statement with per-parent limits, returning arrays.</td></tr>
+          <tr><th scope="row"><a href="#writes">Insert, upsert, and update from an expected state</a></th><td>F4</td><td><code>RETURNING</code> rows from inserts, upserts and guarded updates. Laravel is close.</td></tr>
+          <tr><th scope="row"><a href="#concealing">Keep a field out of every response</a></th><td>Even</td><td>One-line defaults in F4 and Laravel; Symfony’s allowlist is the safest.</td></tr>
+          <tr><th scope="row"><a href="#localization">Translate a page with plural forms</a></th><td>F4, Symfony</td><td>CLDR plural categories, and the locale in the URL with no extra code.</td></tr>
+          <tr><th scope="row"><a href="#frontend">Mount a Vue component in a server-rendered page</a></th><td>Even</td><td>Vue islands in all three. Inertia is Laravel’s answer for full pages.</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="compare-section" id="choose-others" aria-labelledby="choose-others-title">
+      <h2 id="choose-others-title">When Laravel or Symfony is the better choice</h2>
+      <ul class="compare-list">
+        <li><strong>You need what ships around the router.</strong> Authentication, authorization policies, CSRF-protected forms, mail, queues, scheduling, notifications, file storage and rate limiting are part of Laravel and Symfony or maintained alongside them. F4 covers routing, validation, templates, sessions, localization and SQL. The rest is up to you.</li>
+        <li><strong>Your database isn’t PostgreSQL.</strong> f4php/db includes MySQL and SQLite adapters, but PostgreSQL is its first-class target, and Relentity requires PostgreSQL.</li>
+        <li><strong>You’re hiring, onboarding or planning for years.</strong> Laravel and Symfony have extensive documentation, books, courses, thousands of packages, predictable release cycles and long-term support. F4 is maintained by one person.</li>
+        <li><strong>You want typed rows.</strong> Eloquent models and Doctrine entities give you autocompletion and static analysis on every field. F4 returns arrays, so a misspelled key is only caught at runtime.</li>
+        <li><strong>You rely on their test tooling.</strong> Laravel’s HTTP tests and Symfony’s <code>WebTestCase</code> exercise routes in-process. F4 has no comparable test client yet.</li>
+        <li><strong>Your team knows Blade or Twig.</strong> F4 templates use Pug, which is whitespace-sensitive and less common among PHP developers and designers.</li>
+        <li><strong>You need PHP 8.2 or 8.3.</strong> F4 requires PHP 8.4, and Relentity requires 8.5.</li>
+      </ul>
+    </section>
+
+    <section class="compare-section" id="f4-bets" aria-labelledby="f4-bets-title">
+      <h2 id="f4-bets-title">What F4 is betting on</h2>
+      <ul class="compare-list">
+        <li><strong>A route is one value.</strong> Its handler, input rules, middleware, exception handlers and template are attached to the same object and read from top to bottom.</li>
+        <li><strong>Plain PHP features over conventions.</strong> F4 uses typed class constants for configuration, attributes on handler parameters for input, and closures for middleware. There are no YAML files, rule strings, magic method names or autowired constructors to trace.</li>
+        <li><strong>SQL stays visible.</strong> Builder methods follow clause order. PostgreSQL features such as <code>LATERAL</code>, <code>ON CONFLICT</code>, <code>RETURNING</code> and row comparisons are written, not abstracted away.</li>
+        <li><strong>What you fetch is what you get.</strong> Results are arrays, with no hydration, lazy loading or identity map, so touching a property never sends a hidden query.</li>
+      </ul>
+      <p>Those choices matter most when a lot of the code is generated and a person still has to own it. Where they don’t help, the comparisons below say so.</p>
+    </section>
+
+    <section class="compare-section compare-area" id="configuration" aria-labelledby="configuration-title">
+      <span class="level-label">Configuration</span>
+      <h2 id="configuration-title">Read an app setting</h2>
+      <p>A page size shared across the app, with a value per environment.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · config/local.php</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>namespace F4;
+
+class Config extends AbstractConfig
+{
+    public const int PROJECTS_PAGE_SIZE = 20;
+}
+
+// Anywhere in the app:
+$pageSize = Config::PROJECTS_PAGE_SIZE;</code></pre>
+</div>
+        <p class="compare-note">A typed class constant. PHP checks the type when the file loads, the IDE completes the name, and nothing can change it at runtime. Each environment has its own file. Deploy-time secrets are written into it by a generator.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · .env · config/projects.php</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code># .env
+PROJECTS_PAGE_SIZE=20
+
+// config/projects.php
+return [
+    'page_size' =&gt; (int) env('PROJECTS_PAGE_SIZE', 20),
+];
+
+// Anywhere in the app:
+$pageSize = Config::integer('projects.page_size');</code></pre>
+</div>
+        <p class="compare-note">The familiar <code>.env</code> workflow: operators change values without touching PHP. Keys are strings, so a typo surfaces when the line runs, not in the editor (unless an IDE plugin catches it). Cache the result with <code>config:cache</code> in production.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · .env · a service</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code># .env
+PROJECTS_PAGE_SIZE=20
+
+// In a service or controller constructor:
+public function __construct(
+    #[Autowire(env: 'int:PROJECTS_PAGE_SIZE')]
+    private int $pageSize,
+) {}</code></pre>
+</div>
+        <p class="compare-note">The container casts the variable and injects it. Reading it outside a service means wiring it in first. Encrypted secrets (<code>secrets:set</code>) ship with the framework.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>F4.</strong> A constant is the shortest path from definition to use, and PHP checks its type. Laravel and Symfony read configuration from the environment, which fits twelve-factor deployments better and lets operators change a value without regenerating a file.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/configuration/">Define app-wide configuration</a></p>
+    </section>
+    <section class="compare-section compare-area" id="modules" aria-labelledby="modules-title">
+      <span class="level-label">App structure</span>
+      <h2 id="modules-title">Register a feature’s first route</h2>
+      <p>A Projects feature with one page.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · ProjectsModule.php · Config</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>final class ProjectsModule implements ModuleInterface
+{
+    public function __construct(CoreApiInterface &amp;$f4)
+    {
+        $f4-&gt;addRoute(Route::get('/projects',
+            fn(): array =&gt; ['title' =&gt; 'Projects'],
+        )-&gt;setTemplate('projects/index.pug'));
+    }
+}
+
+// Active F4\Config:
+public const array MODULES = [
+    \App\Projects\ProjectsModule::class,
+];</code></pre>
+</div>
+        <p class="compare-note">Every module is listed in one constant and receives the core API in its constructor. Nothing is discovered: the list is the app. That is one more step than the others for a first route.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · routes/web.php</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects', fn () =&gt; view(
+    'projects.index', ['title' =&gt; 'Projects'],
+));</code></pre>
+</div>
+        <p class="compare-note"><code>routes/web.php</code> is loaded by default, so the first route needs no registration. A self-contained feature gets a service provider listed in <code>bootstrap/providers.php</code>.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · src/Controller/ProjectController.php</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>final class ProjectController extends AbstractController
+{
+    #[Route('/projects', methods: ['GET'])]
+    public function index(): Response
+    {
+        return $this-&gt;render('projects/index.html.twig', [
+            'title' =&gt; 'Projects',
+        ]);
+    }
+}</code></pre>
+</div>
+        <p class="compare-note">Controllers in <code>src/Controller</code> are found by their attributes. Constructor arguments are autowired: less wiring to write, but the container decides what gets passed where.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Laravel and Symfony.</strong> Both find routes without a registration step. F4’s explicit list costs a line per module and pays off when you need to know exactly what an app loads.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/modules/">Register an application module</a></p>
+    </section>
+    <section class="compare-section compare-area" id="routes" aria-labelledby="routes-title">
+      <span class="level-label">Routing</span>
+      <h2 id="routes-title">Declare a route with its rules</h2>
+      <p>A page of the signed-in account’s projects: an optional <code>?limit=</code> from 1 to 100, a permission check, <code>Cache-Control: private, no-store</code>, and a template.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$route = Route::get('/projects', function (
+    #[CastInt, Min(1), Max(100)] int $limit = 20,
+) use ($account): array {
+    return Projects::fetch()
+        -&gt;matching(['accountUUID' =&gt; $account-&gt;id()])
+        -&gt;sortedBy(['code' =&gt; 'asc'])
+        -&gt;limitedTo($limit)
+        -&gt;asTable();
+})
+    -&gt;before(function () use ($account): void {
+        if (!$account-&gt;canReadProjects()) {
+            throw new HttpException('Forbidden', 403);
+        }
+    })
+    -&gt;after(fn(ResponseInterface $response) =&gt;
+        $response-&gt;withHeader(
+            'Cache-Control', 'private, no-store'))
+    -&gt;setTemplate('projects/index.pug');</code></pre>
+</div>
+        <p class="compare-note">Reads top to bottom: input, query, access check, header, template. The handler’s signature is the input contract. An out-of-range limit is clamped, not rejected. The access check is inline, because F4 has no policy layer.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · routes/web.php</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects', function (Request $request) {
+    $limit = $request-&gt;validate([
+        'limit' =&gt; 'nullable|integer|between:1,100',
+    ])['limit'] ?? 20;
+
+    $projects = Project::query()
+        -&gt;where('accountUUID', $request-&gt;user()-&gt;accountUUID)
+        -&gt;orderBy('code')
+        -&gt;limit($limit)
+        -&gt;get();
+
+    return response()
+        -&gt;view('projects.index', compact('projects'))
+        -&gt;header('Cache-Control', 'private, no-store');
+})-&gt;can('read-projects');</code></pre>
+</div>
+        <p class="compare-note">Validation runs inside the handler. A bad limit redirects back with errors, or returns 422 to a JSON client. <code>can()</code> uses a gate defined in a service provider: the rule lives in another file, and any route can reuse it.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · ProjectController.php</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>#[Route('/projects', methods: ['GET'])]
+#[IsGranted('ROLE_PROJECT_READER')]
+public function index(
+    #[MapQueryParameter(options: [
+        'min_range' =&gt; 1, 'max_range' =&gt; 100,
+    ])] int $limit = 20,
+): Response {
+    $response = $this-&gt;render('projects/index.html.twig', [
+        'projects' =&gt; $this-&gt;projects-&gt;findBy(
+            ['account' =&gt; $this-&gt;getUser()-&gt;getAccount()],
+            ['code' =&gt; 'ASC'],
+            $limit,
+        ),
+    ]);
+    $response-&gt;headers-&gt;set(
+        'Cache-Control', 'private, no-store');
+
+    return $response;
+}</code></pre>
+</div>
+        <p class="compare-note">Attributes put input and access next to the method, much like F4. A rejected limit returns 404 by default. Roles come from the security configuration.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Even between F4 and Symfony.</strong> Both keep a route’s rules on its declaration. F4’s route is a value you can pass around and reuse for another format; Symfony’s is a controller method. Laravel’s handler is the shortest once authorization is already modeled as gates.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/routes/">Declare a route in one place</a></p>
+    </section>
+    <section class="compare-section compare-area" id="url-parameters" aria-labelledby="url-parameters-title">
+      <span class="level-label">URL parameters</span>
+      <h2 id="url-parameters-title">Match a typed path parameter</h2>
+      <p><code>/projects/{uuid}.json</code> accepts only version 4 UUIDs and answers 404 for an unknown project.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects/{projectUUID:uuid4}.json',
+    fn(string $projectUUID): array =&gt;
+        Projects::fetch(['projectUUID', 'code'])
+            -&gt;matching(['projectUUID' =&gt; $projectUUID])
+            -&gt;asRow()
+        ?? throw new HttpException('Not found', 404),
+);</code></pre>
+</div>
+        <p class="compare-note">The shape is part of the path. <code>uuid1</code> through <code>uuid8</code> check the version and variant. <code>int</code>, <code>float</code>, <code>bool</code>, <code>any</code> and <code>regexp(…)</code> cover the other shapes. The lookup and its 404 are written out.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · routes/web.php</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects/{project}.json',
+    fn (Project $project) =&gt;
+        $project-&gt;only('projectUUID', 'code'),
+)-&gt;whereUuid('project');</code></pre>
+</div>
+        <p class="compare-note">Route model binding loads the row and returns 404 by itself. <code>whereUuid()</code> accepts any UUID version. To pin a version, write your own pattern.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · ProjectController.php</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>#[Route('/projects/{id}.json', requirements: [
+    'id' =&gt; Requirement::UUID_V4,
+])]
+public function show(
+    #[MapEntity(id: 'id')] Project $project,
+): JsonResponse {
+    return $this-&gt;json([
+        'projectUUID' =&gt; $project-&gt;getId(),
+        'code' =&gt; $project-&gt;getCode(),
+    ]);
+}</code></pre>
+</div>
+        <p class="compare-note"><code>Requirement::UUID_V4</code> checks the version, like F4’s <code>uuid4</code>. The entity value resolver loads the row and returns 404 when it is missing.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Even.</strong> F4 is the most precise inline, but Laravel and Symfony look the row up for you, which saves the most code when a route maps to one entity.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/url-validation/">Validate URL path parameters</a></p>
+    </section>
+    <section class="compare-section compare-area" id="validation" aria-labelledby="validation-title">
+      <span class="level-label">Input validation</span>
+      <h2 id="validation-title">Reject a malformed query parameter</h2>
+      <p><code>?offset=</code> must be an integer from 0 to 10000. Anything else gets an error response with a message.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects.json', fn(
+    #[Filter(FILTER_VALIDATE_INT), IsInt]
+    #[IsGreaterThanOrEqual(0)]
+    #[IsLessThanOrEqual(10000)]
+    int $offset = 0,
+): array =&gt; Projects::fetch(['projectUUID', 'code'])
+    -&gt;limitedTo(20, $offset)
+    -&gt;asTable(),
+)-&gt;on(ValidationFailedException::class, fn(
+    ValidationFailedException $exception,
+    RequestInterface $request,
+    ResponseInterface $response,
+) =&gt; $response-&gt;withStatus(400)-&gt;setData([
+    'error' =&gt; 'Offset must be 0 to 10000',
+]));</code></pre>
+</div>
+        <p class="compare-note">Each rule is a PHP attribute on the parameter, and the parameter’s type is the result. A rejection is an exception you turn into a response with <code>on()</code>. Without a handler it is not a 400. Swap the <code>Is*</code> attributes for <code>Min</code>/<code>Max</code> to clamp instead of reject.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · routes/web.php</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects.json', function (Request $request) {
+    $offset = $request-&gt;validate([
+        'offset' =&gt; 'nullable|integer|between:0,10000',
+    ])['offset'] ?? 0;
+
+    return Project::select('projectUUID', 'code')
+        -&gt;offset($offset)-&gt;limit(20)-&gt;get();
+});</code></pre>
+</div>
+        <p class="compare-note">A client that sends <code>Accept: application/json</code> gets a 422 with a message per field, with no extra code. A browser is redirected back. Nested input is where the rule strings shine: <code>'lines.*.minutes' =&gt; 'integer|between:1,6000'</code> covers every item of a list.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · ProjectController.php</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>#[Route('/projects.json')]
+public function list(
+    #[MapQueryParameter(
+        options: ['min_range' =&gt; 0, 'max_range' =&gt; 10000],
+        validationFailedStatusCode: 400,
+    )] int $offset = 0,
+): JsonResponse {
+    return $this-&gt;json(
+        $this-&gt;projects-&gt;findBy([], null, 20, $offset),
+    );
+}</code></pre>
+</div>
+        <p class="compare-note"><code>filter_var()</code> options on the parameter attribute, close to F4. For JSON bodies, <code>#[MapRequestPayload]</code> maps the input into a typed DTO with <code>Assert</code> constraints, including enums and dates.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Mixed.</strong> F4 and Symfony keep scalar rules on the typed parameter. For nested arrays Laravel’s dot rules are the shortest. For large typed JSON payloads Symfony’s DTOs are the most complete. F4 handles nested input with <code>ArrayKeys</code>, <code>ArrayOf</code> and <code>Custom</code>, but that code reads longer. Also note that F4 HTML-escapes string parameters by default. Add <code>#[UnsafeString]</code> to get the raw text.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/attribute-validation/">Validate input with PHP attributes</a></p>
+    </section>
+    <section class="compare-section compare-area" id="formats" aria-labelledby="formats-title">
+      <span class="level-label">Response formats</span>
+      <h2 id="formats-title">Serve one list as HTML and JSON</h2>
+      <p><code>/projects</code> renders a template, and the JSON version returns the same rows with a <code>Project-Count</code> header.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$route = Route::get('/projects', $listProjects)
+    -&gt;setTemplate('projects/index.pug', 'text/html')
+    -&gt;after(fn(ResponseInterface $response) =&gt;
+        match ($response-&gt;getResponseFormat()) {
+            'application/json' =&gt; $response-&gt;withHeader(
+                'Project-Count',
+                (string) count($response-&gt;getData()),
+            ),
+            default =&gt; $response,
+        });
+
+// /projects and /projects.html render the template,
+// /projects.json serializes the same data.</code></pre>
+</div>
+        <p class="compare-note">The handler only returns data. The URL suffix picks the emitter, and the template applies only to HTML. Further formats such as CSV plug into <code>Config::RESPONSE_EMITTERS</code> without touching the route. Setting a header costs an <code>after()</code> callback.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · routes/web.php</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects', function (Request $request) {
+    $projects = Project::select('projectUUID', 'code')
+        -&gt;orderBy('code')-&gt;limit(20)-&gt;get();
+
+    if ($request-&gt;wantsJson()) {
+        return response()-&gt;json($projects)
+            -&gt;header('Project-Count', $projects-&gt;count());
+    }
+
+    return view('projects.index', compact('projects'));
+});</code></pre>
+</div>
+        <p class="compare-note">The format comes from the <code>Accept</code> header, so one URL serves both. That is arguably closer to HTTP, but harder to link to or cache. Many apps put JSON in <code>routes/api.php</code> with an API resource instead.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · ProjectController.php</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>#[Route('/projects.{_format}', format: 'html',
+    requirements: ['_format' =&gt; 'html|json'])]
+public function list(string $_format): Response
+{
+    $projects = $this-&gt;projects-&gt;findPublic();
+
+    return $_format === 'json'
+        ? $this-&gt;json($projects, headers: [
+            'Project-Count' =&gt; count($projects),
+        ])
+        : $this-&gt;render('projects/index.html.twig', [
+            'projects' =&gt; $projects,
+        ]);
+}</code></pre>
+</div>
+        <p class="compare-note"><code>_format</code> is a built-in route parameter, and its default lets the bare <code>/projects</code> match too. The branch between formats lives in the controller.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>F4</strong> for formats: one data-returning handler serves every format with no branch. Laravel and Symfony are shorter when all you need is a header on one response, because the response object is right there.</p>
+      <p class="compare-recipes">Recipes: <a href="../recipes/response-formats/">Choose a route’s response format</a>, <a href="../recipes/response-metadata/">Pass HTML metadata and JSON headers</a></p>
+    </section>
+    <section class="compare-section compare-area" id="groups" aria-labelledby="groups-title">
+      <span class="level-label">Groups and middleware</span>
+      <h2 id="groups-title">Protect a group of staff routes</h2>
+      <p>Everything under <code>/projects/manage</code> requires a staff permission and gets <code>Cache-Control: private, no-store</code>.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$f4-&gt;addRouteGroup(RouteGroup::fromRoutes(
+    Route::get('/settings.json', $settings),
+    Route::get('/drafts.json', $listDrafts),
+)
+    -&gt;setPathPrefix('/projects/manage')
+    -&gt;before(function () use ($f4): void {
+        $session = $f4-&gt;getSessionManager();
+        if ($session-&gt;get('canManageProjects') !== true) {
+            throw new HttpException('Forbidden', 403);
+        }
+    })
+    -&gt;after(fn(ResponseInterface $response) =&gt;
+        $response-&gt;withHeader(
+            'Cache-Control', 'private, no-store')));</code></pre>
+</div>
+        <p class="compare-note">The prefix, the access check and the header are closures on the group itself. Each scope (route, group, app) takes one <code>before()</code> and one <code>after()</code>, so several rules for one scope share a closure.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · routes/web.php · a middleware class</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::prefix('projects/manage')
+    -&gt;middleware(['can:manage-projects', NoStore::class])
+    -&gt;group(function () use ($settings, $listDrafts) {
+        Route::get('/settings.json', $settings);
+        Route::get('/drafts.json', $listDrafts);
+    });
+
+// app/Http/Middleware/NoStore.php
+public function handle(
+    Request $request, Closure $next,
+): Response {
+    $response = $next($request);
+    $response-&gt;headers-&gt;set(
+        'Cache-Control', 'private, no-store');
+
+    return $response;
+}</code></pre>
+</div>
+        <p class="compare-note">The prefix and middleware read as compactly as F4’s. The header needs a middleware class, which any group can then reuse. <code>can:</code> uses the same gates as the rest of the app.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · ManageController.php · a listener</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>#[Route('/projects/manage')]
+#[IsGranted('ROLE_PROJECT_MANAGER')]
+final class ManageController extends AbstractController
+{
+    #[Route('/settings.json')]
+    public function settings(): JsonResponse { /* … */ }
+
+    #[Route('/drafts.json')]
+    public function drafts(): JsonResponse { /* … */ }
+}
+
+#[AsEventListener(event: KernelEvents::RESPONSE)]
+final class NoStoreListener
+{
+    public function __invoke(ResponseEvent $event): void
+    {
+        $path = $event-&gt;getRequest()-&gt;getPathInfo();
+        if (str_starts_with($path, '/projects/manage/')) {
+            $event-&gt;getResponse()-&gt;headers
+                -&gt;set('Cache-Control', 'private, no-store');
+        }
+    }
+}</code></pre>
+</div>
+        <p class="compare-note">Class-level attributes cover the prefix and access. Response changes go through a kernel listener that sees every request, so it filters by path itself.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Even for access rules</strong>, which all three attach once. F4 is shortest for a one-off response rule, because that rule is a closure on the group. Laravel’s middleware classes are better when the same rule repeats across the app, and Laravel ships common ones, such as maintenance mode (<code>php artisan down</code>) and rate limiting.</p>
+      <p class="compare-recipes">Recipes: <a href="../recipes/route-groups/">Group related routes</a>, <a href="../recipes/before-middleware/">Run before() middleware</a>, <a href="../recipes/after-middleware/">Run after() middleware</a></p>
+    </section>
+    <section class="compare-section compare-area" id="exceptions" aria-labelledby="exceptions-title">
+      <span class="level-label">Exceptions</span>
+      <h2 id="exceptions-title">Turn a missing project into a 404</h2>
+      <p>The lookup throws a domain exception. The JSON route answers 404 with an error message.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · ProjectsModule.php</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>Route::get('/projects/{projectUUID:uuid4}.json',
+    fn(string $projectUUID): array =&gt;
+        Projects::fetch(['projectUUID', 'code'])
+            -&gt;matching(['projectUUID' =&gt; $projectUUID])
+            -&gt;asRow() ?? throw new ProjectNotFound(),
+)-&gt;on(ProjectNotFound::class, fn(
+    ProjectNotFound $exception,
+    RequestInterface $request,
+    ResponseInterface $response,
+) =&gt; $response-&gt;withStatus(404)-&gt;setData([
+    'error' =&gt; 'Project not found',
+]));</code></pre>
+</div>
+        <p class="compare-note">A handler attaches to a route, a group or the app, and the innermost match wins. The same exception can mean a 404 on one route and a redirect on another. The callback signature is long.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · bootstrap/app.php</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>-&gt;withExceptions(function (Exceptions $exceptions) {
+    $exceptions-&gt;render(fn (
+        ProjectNotFound $e, Request $request,
+    ) =&gt; response()-&gt;json([
+        'error' =&gt; 'Project not found',
+    ], 404));
+})
+
+// Without a domain exception, firstOrFail()
+// or abort(404) need no handler at all.</code></pre>
+</div>
+        <p class="compare-note">Rendering is configured in one app-wide place. For per-route behavior, the callback inspects the request. Eloquent’s <code>firstOrFail()</code> covers the common case on its own.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · ProjectNotFound.php</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>#[WithHttpStatus(404)]
+final class ProjectNotFound extends \RuntimeException
+{
+}
+
+// The error renderer answers 404 in the request's
+// format. For a custom body, add a listener for
+// KernelEvents::EXCEPTION.</code></pre>
+</div>
+        <p class="compare-note">One attribute maps a status to an exception class. A custom body or per-route handling goes in a <code>kernel.exception</code> listener.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Symfony and Laravel</strong> for app-wide mappings, which are shorter. <strong>F4</strong> when the handling depends on where the exception happens, such as a sign-in redirect for one group of pages only.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/exception-handlers/">Handle exceptions with on()</a></p>
+    </section>
+    <section class="compare-section compare-area" id="debugging" aria-labelledby="debugging-title">
+      <span class="level-label">Debugging</span>
+      <h2 id="debugging-title">Inspect a request, its SQL and timing</h2>
+      <p>Log an intermediate value, then look at the response, the queries and where the time went.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · Config · handler · URL</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>// Active F4\Config (local):
+public const bool DEBUG_MODE = true;
+
+// In a handler:
+$f4-&gt;log(['offset' =&gt; $offset], 'Projects page');
+
+// Open any URL with +debug:
+/projects.json+debug?offset=1</code></pre>
+</div>
+        <p class="compare-note">Built in and switched on by one constant. <code>+debug</code> works on any URL, JSON included, and shows the response, the route, the validated arguments, the queries, the session, the log and a profiler timeline.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · Terminal · handler</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>composer require laravel/telescope --dev
+php artisan telescope:install
+php artisan migrate
+
+// In a handler:
+Log::debug('Projects page', ['offset' =&gt; $offset]);
+
+// Browse requests, queries and logs at /telescope</code></pre>
+</div>
+        <p class="compare-note">Telescope, a first-party package, records requests, queries, jobs, mail and more to a database. The in-page toolbar many teams use, Laravel Debugbar, is a community package.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · Terminal · service</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>composer require --dev symfony/profiler-pack
+
+// In a service:
+$this-&gt;logger-&gt;debug('Projects page', [
+    'offset' =&gt; $offset,
+]);
+
+// HTML pages get the toolbar. For JSON, follow
+// the X-Debug-Token-Link response header.</code></pre>
+</div>
+        <p class="compare-note">The profiler and toolbar are the most complete of the three: events, container, security, forms, cache, HTTP client and more, with a history of requests.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Symfony.</strong> F4’s debugger needs the least setup and covers routes, SQL and timing. Symfony’s profiler covers far more, because the framework has far more subsystems to inspect.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/debugger/">Inspect a request with the debugger</a></p>
+    </section>
+    <section class="compare-section compare-area" id="queries" aria-labelledby="queries-title">
+      <span class="level-label">Queries</span>
+      <h2 id="queries-title">Filter, paginate and count a list</h2>
+      <p>Projects that have open tasks, with an optional <code>enabled</code> filter, page <code>$page</code> of 20, and a total.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · f4php/db</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$filter = ['"projectUUID" IN ({#::#})' =&gt;
+    DB::select('projectUUID')-&gt;from('task')
+        -&gt;where(['completed' =&gt; false])];
+if ($enabled !== null) {
+    $filter['enabled'] = $enabled;
+}
+
+$projects = DB::select(['projectUUID', 'code'])
+    -&gt;from('project')
+    -&gt;where($filter)
+    -&gt;orderBy('code', 'projectUUID')
+    -&gt;limit(20, ($page - 1) * 20)
+    -&gt;asTable();
+$total = (int) DB::select('COUNT(*)')
+    -&gt;from('project')-&gt;where($filter)-&gt;asValue();</code></pre>
+</div>
+        <p class="compare-note">The builder follows SQL clause order, and fragments are written in SQL. <code>{#::#}</code> embeds the subquery along with its parameters. The count is a second, explicit query: there is no paginator.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · Query builder</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$projects = DB::table('project')
+    -&gt;select('projectUUID', 'code')
+    -&gt;whereIn('projectUUID', DB::table('task')
+        -&gt;select('projectUUID')
+        -&gt;where('completed', false))
+    -&gt;when($enabled !== null, fn ($query) =&gt;
+        $query-&gt;where('enabled', $enabled))
+    -&gt;orderBy('code')-&gt;orderBy('projectUUID')
+    -&gt;paginate(20);</code></pre>
+</div>
+        <p class="compare-note"><code>paginate()</code> reads <code>?page</code>, runs the count and returns links for a view or JSON. <code>when()</code> keeps optional filters in the chain. <code>cursorPaginate()</code> covers keyset pagination.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · Doctrine ORM</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$qb = $this-&gt;em-&gt;createQueryBuilder()
+    -&gt;select('p')-&gt;from(Project::class, 'p')
+    -&gt;where('EXISTS (SELECT t.id FROM ' . Task::class
+        . ' t WHERE t.project = p AND t.completed = false)')
+    -&gt;orderBy('p.code')-&gt;addOrderBy('p.id')
+    -&gt;setFirstResult(($page - 1) * 20)
+    -&gt;setMaxResults(20);
+if ($enabled !== null) {
+    $qb-&gt;andWhere('p.enabled = :enabled')
+        -&gt;setParameter('enabled', $enabled);
+}
+
+$projects = new Paginator($qb);
+$total = count($projects);</code></pre>
+</div>
+        <p class="compare-note">DQL queries entities, not tables. Doctrine’s <code>Paginator</code> counts correctly even with joins. Many apps add KnpPaginatorBundle or Pagerfanta for page links.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Laravel.</strong> Its paginator does the count, the page math and the links for you. F4’s version is longer, but it is the SQL you would write by hand, including PostgreSQL row comparisons for cursors.</p>
+      <p class="compare-recipes">Recipes: <a href="../recipes/pagination/">Filter and paginate a list</a>, <a href="../recipes/compose-queries/">Compose SQL queries</a></p>
+    </section>
+    <section class="compare-section compare-area" id="relations" aria-labelledby="relations-title">
+      <span class="level-label">Relations</span>
+      <h2 id="relations-title">Load related rows with a per-project limit</h2>
+      <p>Twenty projects, each with its manager and its three latest tasks.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · Relentity</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>class Projects extends AbstractRelentity
+{
+    public const string TABLE_NAME = 'project';
+    public const string PRIMARY_KEY = 'projectUUID';
+    public const array RELATIONS = [
+        'manager' =&gt; static function () {
+            return One::of(Managers::class);
+        },
+    ];
+}
+
+$projects = Projects::fetch(['projectUUID', 'code'])
+    -&gt;with([
+        'manager',
+        'recentTasks' =&gt; static fn() =&gt; Many::of(
+            Tasks::fetch(['title', 'createdAt'])
+                -&gt;sortedBy(['createdAt' =&gt; 'desc'])
+                -&gt;limitedTo(3),
+        ),
+    ])
+    -&gt;sortedBy(['code' =&gt; 'asc'])
+    -&gt;limitedTo(20)
+    -&gt;asTable();</code></pre>
+</div>
+        <p class="compare-note">Relations are declared as data and loaded only when asked for. The whole result, including the per-project limit, is one PostgreSQL statement built with <code>LATERAL</code> joins and <code>jsonb</code>, returned as arrays.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · Eloquent</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>class Project extends Model
+{
+    // Mapping for this schema's naming:
+    protected $table = 'project';
+    protected $primaryKey = 'projectUUID';
+    protected $keyType = 'string';
+    public $incrementing = false;
+
+    public function manager(): BelongsTo
+    {
+        return $this-&gt;belongsTo(
+            Manager::class, 'managerUUID');
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this-&gt;hasMany(Task::class, 'projectUUID');
+    }
+}
+
+$projects = Project::query()
+    -&gt;select('projectUUID', 'code', 'managerUUID')
+    -&gt;with(['manager', 'tasks' =&gt; fn ($query) =&gt; $query
+        -&gt;select('projectUUID', 'title', 'createdAt')
+        -&gt;latest('createdAt')-&gt;limit(3)])
+    -&gt;orderBy('code')-&gt;limit(20)-&gt;get();</code></pre>
+</div>
+        <p class="compare-note">Relationship methods are familiar and well documented. Each relation runs its own query (three here). Native per-parent limits arrived in Laravel 11. Leaving the foreign key out of <code>select()</code> silently loads empty relations, and lazy loading causes N+1 queries unless you enable <code>preventLazyLoading()</code>.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · Doctrine ORM</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>#[ORM\Entity, ORM\Table(name: 'project')]
+class Project
+{
+    #[ORM\Id, ORM\Column(name: '`projectUUID`')]
+    private string $id;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: '`managerUUID`',
+        referencedColumnName: '`managerUUID`')]
+    private ?Manager $manager = null;
+
+    // $code, $tasks, getters…
+}
+
+$projects = $em-&gt;createQuery(
+    'SELECT p, m FROM App\Entity\Project p
+     LEFT JOIN p.manager m ORDER BY p.code',
+)-&gt;setMaxResults(20)-&gt;getResult();
+
+// DQL has no per-project LIMIT for the tasks:
+// use a second query or native SQL.</code></pre>
+</div>
+        <p class="compare-note">Doctrine maps rows to typed objects with change tracking, the strongest option for rich domain models. DQL has no <code>LATERAL</code> and no per-row limit, and camelCase columns need quoting.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>F4</strong> for read models: one statement, explicit fields, and arrays you can return as JSON. Eloquent and Doctrine give you objects with types and behavior, which matter more in write-heavy domain code.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/relations/">Define and load relations</a></p>
+    </section>
+    <section class="compare-section compare-area" id="writes" aria-labelledby="writes-title">
+      <span class="level-label">Writes</span>
+      <h2 id="writes-title">Insert, upsert, and update from an expected state</h2>
+      <p>Add a project, re-import it without creating a duplicate, then publish it only if it is still a draft.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · Relentity</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$project = Projects::add($draft)-&gt;asRow();
+
+$imported = Projects::add($snapshot)
+    -&gt;changeIfExists(changes: ['"code" = EXCLUDED."code"'])
+    -&gt;asRow();
+
+$published = Projects::change([
+    'enabled' =&gt; true, 'isPublic' =&gt; true,
+])
+    -&gt;matching($target, [
+        'enabled' =&gt; false, 'isPublic' =&gt; false,
+    ])
+    -&gt;asRow(); // null when it was already published</code></pre>
+</div>
+        <p class="compare-note">Writes return rows through <code>RETURNING</code>, so database defaults and the result of a guarded update come back in the same round trip. Conflict handling maps to PostgreSQL’s <code>ON CONFLICT</code>.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · Eloquent</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$project = Project::create($draft); // needs $fillable
+
+Project::upsert([$snapshot],
+    uniqueBy: ['projectUUID'], update: ['code']);
+
+$changed = Project::where($target)
+    -&gt;where(['enabled' =&gt; false, 'isPublic' =&gt; false])
+    -&gt;update(['enabled' =&gt; true, 'isPublic' =&gt; true]);
+// $changed is a row count: query again for the row.</code></pre>
+</div>
+        <p class="compare-note"><code>create()</code>, <code>upsert()</code> and a conditional <code>update()</code> take one statement each. Mass-assignment protection (<code>$fillable</code>) is a deliberate safety step. Bulk writes return counts, not rows.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · Doctrine ORM</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>$project = new Project(...$draft);
+$em-&gt;persist($project);
+$em-&gt;flush();
+
+// The ORM has no upsert: write INSERT … ON CONFLICT
+// with DBAL.
+
+$changed = $em-&gt;createQueryBuilder()
+    -&gt;update(Project::class, 'p')
+    -&gt;set('p.enabled', 'true')
+    -&gt;set('p.isPublic', 'true')
+    -&gt;where('p.id = :id')
+    -&gt;andWhere('p.enabled = false AND p.isPublic = false')
+    -&gt;setParameter('id', $id)
+    -&gt;getQuery()-&gt;execute(); // row count</code></pre>
+</div>
+        <p class="compare-note">The unit of work tracks object changes and flushes them in one transaction, which suits complex aggregates. Set-based writes and upserts drop down to DQL or DBAL.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>F4</strong> for set-based writes on PostgreSQL, with Laravel close behind. Doctrine fits better when a write is a change to an object graph rather than a single statement.</p>
+      <p class="compare-recipes">Recipes: <a href="../recipes/add-data/">Add rows with Relentity</a>, <a href="../recipes/change-data/">Change rows with Relentity</a></p>
+    </section>
+    <section class="compare-section compare-area" id="concealing" aria-labelledby="concealing-title">
+      <span class="level-label">Sensitive fields</span>
+      <h2 id="concealing-title">Keep a field out of every response</h2>
+      <p>A manager’s password hash never leaves the server, and one public list also drops the manager’s email.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · Relentity</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>class Managers extends AbstractRelentity
+{
+    public const string TABLE_NAME = 'manager';
+    public const string PRIMARY_KEY = 'managerUUID';
+    public const array DEFAULT_CONCEALING = ['passwordHash'];
+}
+
+// This list also drops the manager's email:
+$projects = Projects::fetch()
+    -&gt;with('manager')
+    -&gt;concealing('$.manager.email')
+    -&gt;asTable();</code></pre>
+</div>
+        <p class="compare-note">Concealment applies to every executed row, including related rows and the rows returned by writes. A path removes a nested field for one query. Hidden fields are still fetched unless you list the columns.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · Eloquent</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>class Manager extends Model
+{
+    protected $hidden = ['passwordHash'];
+}
+
+// This list also drops the manager's email:
+$projects = Project::with('manager')-&gt;get()
+    -&gt;each(fn (Project $project) =&gt;
+        $project-&gt;manager?-&gt;makeHidden('email'));</code></pre>
+</div>
+        <p class="compare-note"><code>$hidden</code> does the same at serialization time. Per-response changes to nested models need a loop or an API resource class.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · Serializer groups</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>class Manager
+{
+    #[Groups(['public', 'staff'])]
+    private string $name;
+
+    #[Groups(['staff'])]
+    private string $email;
+
+    #[Ignore]
+    private string $passwordHash;
+}
+
+// Only fields in the group are serialized
+// (Project's fields need groups too):
+return $this-&gt;json($projects, context: [
+    'groups' =&gt; ['public'],
+]);</code></pre>
+</div>
+        <p class="compare-note">Serialization groups are an allowlist. That is the safer default for public APIs, at the cost of annotating every field you expose.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Even.</strong> Defaults take one line in F4 and Laravel. F4’s paths are the shortest way to make a one-off nested change, and Symfony’s allowlist is the safest for public APIs.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/conceal-columns/">Conceal sensitive columns</a></p>
+    </section>
+    <section class="compare-section compare-area" id="localization" aria-labelledby="localization-title">
+      <span class="level-label">Localization</span>
+      <h2 id="localization-title">Translate a page with plural forms</h2>
+      <p>A French project count with distinct wording for zero, one and many, and a URL that selects the language.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · Fluent · Pug</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code># localization/projects.fr.ftl
+projects-count = { $count -&gt;
+    [0] Aucun projet publié
+    [one] Un projet publié
+   *[other] { $count } projets publiés
+}
+
+//- templates/projects/index.pug
+p= $t('projects-count', ['count' =&gt; $count])
+
+// /projects.fr selects French, with no route change.</code></pre>
+</div>
+        <p class="compare-note">Fluent files are written for translators, and plural branches follow each language’s CLDR categories. The locale suffix <code>.fr</code> works on every route. F4 also checks the session and <code>Accept-Language</code>.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · lang/fr · Blade</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>// lang/fr/projects.php
+return [
+    'count' =&gt; '{0} Aucun projet publié'
+        . '|{1} Un projet publié'
+        . '|[2,*] :count projets publiés',
+];
+
+{{-- resources/views/projects/index.blade.php --}}
+&lt;p&gt;{{ trans_choice('projects.count', $count) }}&lt;/p&gt;
+
+// Locale from the URL: your own middleware that
+// calls App::setLocale(), or a package.</code></pre>
+</div>
+        <p class="compare-note">Plural forms are pipe-separated strings with optional number ranges, chosen by Laravel’s own per-language rules. There is no built-in locale-in-URL routing.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · ICU messages · Twig</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code># translations/messages+intl-icu.fr.yaml
+projects.count: &gt;-
+    {count, plural,
+        =0 {Aucun projet publié}
+        one {Un projet publié}
+        other {# projets publiés}}
+
+{# templates/projects/index.html.twig #}
+&lt;p&gt;{{ 'projects.count'|trans({count: count}) }}&lt;/p&gt;
+
+// #[Route('/{_locale}/projects',
+//     requirements: ['_locale' =&gt; 'en|fr'])]</code></pre>
+</div>
+        <p class="compare-note">ICU MessageFormat gives the same CLDR plural categories as Fluent. <code>_locale</code> is a built-in route parameter, and commands extract and lint translations.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>F4 and Symfony.</strong> Both use CLDR plural categories and route the locale without extra code. Symfony’s tooling, such as message extraction and translation providers, is more mature. Fluent’s syntax is designed for translators to edit directly.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/localization/">Localize a page with Fluent</a></p>
+    </section>
+    <section class="compare-section compare-area" id="frontend" aria-labelledby="frontend-title">
+      <span class="level-label">Frontend</span>
+      <h2 id="frontend-title">Mount a Vue component in a server-rendered page</h2>
+      <p>The project list stays server-rendered HTML. A Vue component adds one interactive control.</p>
+      <div class="compare-grid">
+      <div class="compare-col is-f4">
+<div class="code-block">
+  <div class="code-bar"><span><b>F4</b> · Pug · vite-plugin-f4</span><button class="copy" type="button" data-copy aria-label="Copy F4 code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>//- templates/projects/index.pug
+vite:resource(src="./CopyLink.vue" name="CopyLink"
+  element="#copy-link" bundle="projects")
+html
+  head
+    vite:bundle(name="projects")
+  body
+    ul
+      each $project in $response['data']
+        li= $project['code']
+    #copy-link</code></pre>
+</div>
+        <p class="compare-note">The template declares which component mounts where and which bundle loads it. vite-plugin-f4 generates the entry. Props come from the mount element’s data attributes.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Laravel</b> · Blade · Vite</span><button class="copy" type="button" data-copy aria-label="Copy Laravel code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>{{-- resources/views/projects/index.blade.php --}}
+&lt;head&gt;@vite('resources/js/projects.js')&lt;/head&gt;
+&lt;body&gt;
+  &lt;ul&gt;
+    @foreach ($projects as $project)
+      &lt;li&gt;{{ $project-&gt;code }}&lt;/li&gt;
+    @endforeach
+  &lt;/ul&gt;
+  &lt;div id="copy-link"&gt;&lt;/div&gt;
+&lt;/body&gt;
+
+// resources/js/projects.js
+import { createApp } from 'vue';
+import CopyLink from './CopyLink.vue';
+createApp(CopyLink).mount('#copy-link');</code></pre>
+</div>
+        <p class="compare-note"><code>@vite</code> plus a few lines of entry code, all standard Vite. For pages that are mostly Vue, Inertia replaces templates with components and is the more common Laravel choice.</p>
+      </div>
+      <div class="compare-col">
+<div class="code-block">
+  <div class="code-bar"><span><b>Symfony</b> · Twig · Symfony UX Vue</span><button class="copy" type="button" data-copy aria-label="Copy Symfony code" title="Copy code" hidden></button></div>
+  <pre tabindex="0"><code>{# templates/projects/index.html.twig #}
+{% block body %}
+  &lt;ul&gt;
+    {% for project in projects %}
+      &lt;li&gt;{{ project.code }}&lt;/li&gt;
+    {% endfor %}
+  &lt;/ul&gt;
+  &lt;div {{ vue_component('CopyLink') }}&gt;&lt;/div&gt;
+{% endblock %}
+
+// assets/app.js (Webpack Encore)
+registerVueControllerComponents(require.context(
+    './vue/controllers', true, /\.vue$/));</code></pre>
+</div>
+        <p class="compare-note">Symfony UX Vue mounts components from Twig with props, close to F4’s approach. It needs Webpack Encore to compile <code>.vue</code> files. Stimulus and Live Components are the native alternatives.</p>
+      </div>
+      </div>
+      <p class="compare-verdict"><strong>Even.</strong> All three handle islands of Vue in server-rendered pages. F4 keeps the mount wiring in the template, while Laravel keeps it in JavaScript.</p>
+      <p class="compare-recipes">Recipe: <a href="../recipes/vue/">Add Vue to a PHP page</a></p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>f4php</span>
+      <nav aria-label="Footer">
+        <a href="../#recipes">Recipe index</a>
+        <a href="https://github.com/f4php/f4php-org">Site source</a>
+      </nav>
+    </div>
+  </footer>
+  <span class="visually-hidden" role="status" data-copy-status></span>
+</body>
+</html>

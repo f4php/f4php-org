@@ -37,7 +37,7 @@ export default defineConfig({
     outDir: 'public',
     assetsInlineLimit: 0,
     rollupOptions: {
-      input: [resolve(root, 'index.html'), ...recipePages],
+      input: [resolve(root, 'index.html'), resolve(root, 'compare/index.html'), ...recipePages],
     },
   },
 });
