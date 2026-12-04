@@ -10,6 +10,8 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.1.1",
     "pug": "^3.0.4",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2",
     "vite": "^7.0.0",
     "vue": "^3.5.47"
   }

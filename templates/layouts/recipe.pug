@@ -19,10 +19,12 @@ block main
         +recipeIndex('../')
     article
       header.recipe-intro
-        nav.breadcrumb(aria-label="Breadcrumb")
-          a(href=`${root}#recipes`) Recipes
-          span(aria-hidden="true") /
-          span= recipe.package
+        .recipe-meta
+          nav.breadcrumb(aria-label="Breadcrumb")
+            a(href=`${root}#recipes`) Recipes
+            span(aria-hidden="true") /
+            span= recipe.package
+          a.markdown-link(href="index.md" type="text/markdown" title="This recipe as Markdown, for coding agents") Markdown
         h1= recipe.title
         p.lede!= recipe.description
         p.prerequisites

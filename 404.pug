@@ -1,0 +1,13 @@
+extends /templates/layouts/base.pug
+
+block vars
+  - var title = 'Page not found | f4php'
+  - var description = 'This page does not exist on f4php.org.'
+
+block main
+  main.wrap.not-found#main
+    h1 Page not found
+    p This address does not match a page on f4php.org. Recipes may have moved when they were renamed.
+    .actions
+      a.button.button-primary(href="/#recipes") Browse recipes
+      a.button(href="/") Overview

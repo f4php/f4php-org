@@ -11,6 +11,13 @@ html(lang="en")
     meta(name="theme-color" content="#f8f6f1")
     title= title
     meta(name="description" content=description)
+    if canonical
+      link(rel="canonical" href=canonical)
+    else
+      meta(name="robots" content="noindex")
+    if recipe
+      link(rel="alternate" type="text/markdown" href="index.md" title="Markdown")
+    link(rel="help" type="text/plain" href=`${root || './'}llms.txt` title="Site guide for coding agents")
     link(rel="icon" href=`${root}assets/favicon.svg` type="image/svg+xml")
     link(rel="icon" href=`${root}assets/favicon.png` type="image/png" sizes="32x32")
     link(rel="apple-touch-icon" href=`${root}assets/apple-touch-icon.png`)
@@ -38,4 +45,5 @@ html(lang="en")
         nav(aria-label="Footer")
           a(href=`${root}#recipes`) Recipe index
           a(href="https://github.com/f4php/f4php-org") Site source
+          a(href=`${root}llms.txt` type="text/plain" title="Site guide for coding agents") llms.txt
     span.visually-hidden(role="status" data-copy-status)
