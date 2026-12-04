@@ -69,7 +69,7 @@ p + p { margin-top: .75rem; }
 .source-link { justify-self: end; color: var(--ink); text-decoration: none; font: 600 .87rem/1.4 var(--mono); }
 .source-link:hover { text-decoration: underline; }
 
-.hero { display: grid; grid-template-columns: .96fr 1.04fr; align-items: center; gap: clamp(2.5rem, 5vw, 5rem); padding-block: 4.8rem 4.5rem; }
+.hero { width: min(86rem, calc(100% - 5rem)); display: grid; grid-template-columns: .82fr 1.18fr; align-items: center; gap: clamp(2.5rem, 5vw, 5rem); padding-block: 4.8rem 4.5rem; }
 .hero h1 { font-size: clamp(4.5rem, 7.1vw, 6.85rem); letter-spacing: -.038em; margin: .95rem 0 1.3rem; }
 .hero h1 em { color: var(--accent); display: block; font-size: .83em; font-weight: 400; }
 .hero h1 span { display: block; font-size: .65em; line-height: 1.04; }
