@@ -5,7 +5,7 @@ block vars
     var sections = [
       {"id": "basic", "level": "Basic", "title": "Bind a value in a SELECT"},
       {"id": "advanced", "level": "Advanced", "title": "Pass a query into another query"},
-      {"id": "sophisticated", "level": "Sophisticated", "title": "Select the latest related row"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Build a manager's project overview"},
     ]
 
 block prerequisites
@@ -41,24 +41,85 @@ block content
             ->asTable();
     p Use <code>{#}</code> for a single value and <code>{#,...#}</code> for a list of values. Builders are mutable, so clone a shared builder before branching.
   +section("sophisticated")
-    p When the list needs one specific task per project, use a PostgreSQL lateral join. The inner query sees the current outer project and has its own ordering and limit.
-    +code("Correlated join · PHP")
+    p A manager's overview lists the projects they manage, plus enabled projects that nobody manages yet. It is limited to the manager's accounts and leaves out archived codes. Each row also shows the number of open tasks and the title of the latest task. One builder chain produces one statement.
+    +code("Overview with a CTE and subqueries · PHP")
       :esc
         use F4\DB;
+        use F4\DB\AnyConditionCollection as any;
+        use F4\DB\ConditionCollection as all;
 
-        $latest = DB::select('title')
-            ->from('task t')
-            ->where(['"t"."projectUUID" = "p"."projectUUID"'])
-            ->orderBy(['t.createdAt' => 'desc', 't.taskUUID' => 'desc'])
-            ->limit(1);
-
-        $projects = DB::select(['p.projectUUID', 'p.code', 'latest.title'])
-            ->from('project p')
-            ->leftJoinLateral(['({#::#}) AS "latest"' => $latest])
-            ->on('true')
-            ->orderBy('p.code', 'p.projectUUID')
+        $projects = DB::with([
+                'mine' => DB::select(['projectUUID', 'code'])
+                    ->from('project')
+                    ->where([
+                        'accountUUID' => $accountUUIDs,                 // IN ($1, $2, ...)
+                        '"code" NOT IN ({#,...#})' => $archivedCodes,
+                        any::of([
+                            'managerUUID' => DB::select('managerUUID')  // = (SELECT ...)
+                                ->from('manager')
+                                ->where(['email' => $managerEmail]),
+                            all::of([
+                                'managerUUID' => null,                  // IS NULL
+                                'enabled' => true,
+                            ]),
+                        ]),
+                    ]),
+            ])
+            ->select([
+                'm.code',
+                'openTasks' => DB::select('COUNT(*)')
+                    ->from('task t')
+                    ->where(['"t"."projectUUID" = "m"."projectUUID"', 't.completed' => false]),
+                'latestTask' => DB::select('title')
+                    ->from('task t')
+                    ->where(['"t"."projectUUID" = "m"."projectUUID"'])
+                    ->orderBy(['t.createdAt' => 'desc', 't.taskUUID' => 'desc'])
+                    ->limit(1),
+            ])
+            ->from('mine m')
+            ->orderBy('m.code')
             ->asTable();
-    p Projects with no tasks still appear, with <code>title</code> set to <code>null</code>.
+    p The builder sends this statement, with every value bound as a parameter:
+    +code("Generated statement · SQL")
+      :esc
+        WITH "mine" AS (
+            SELECT "projectUUID", "code" FROM "project"
+            WHERE "accountUUID" IN ($1, $2)
+              AND "code" NOT IN ($3)
+              AND ("managerUUID" = (SELECT "managerUUID" FROM "manager" WHERE "email" = $4)
+                   OR ("managerUUID" IS NULL AND "enabled" = $5))
+        )
+        SELECT "m"."code",
+            (SELECT COUNT(*) FROM "task" AS "t"
+             WHERE "t"."projectUUID" = "m"."projectUUID" AND "t"."completed" = $6) AS "openTasks",
+            (SELECT "title" FROM "task" AS "t"
+             WHERE "t"."projectUUID" = "m"."projectUUID"
+             ORDER BY "t"."createdAt" DESC, "t"."taskUUID" DESC LIMIT 1) AS "latestTask"
+        FROM "mine" AS "m"
+        ORDER BY "m"."code"
+    ul
+      li <code>DB::with()</code> names a query as a CTE, and the chain continues with the main <code>select()</code>.
+      li A plain condition array joins its entries with <code>AND</code>. <code>any::of()</code> joins them with <code>OR</code>, and <code>all::of()</code> groups an <code>AND</code> inside it. Nest them in the same shape as the rule they express.
+      li An array value becomes <code>IN (…)</code> and <code>null</code> becomes <code>IS NULL</code>. For other list conditions, such as <code>NOT IN</code>, write the SQL with a <code>{#,...#}</code> placeholder. It expands to one parameter per element.
+      li A builder used as a value is a subquery, with no placeholder needed. In the select list, its key becomes the column alias. In a condition, it is compared with <code>=</code>. Use <code>{#::#}</code> when the subquery sits inside your own SQL, as in the Advanced example.
+    p With the example data, the manager <code>ada@example.test</code> sees <code>ALPHA</code>, with one open task. They also see the unmanaged <code>GAMMA</code>, with none.
+    p Set operations continue the chain. After <code>union()</code>, the next <code>select()</code> starts the second query.
+    +code("Combine two queries · PHP")
+      :esc
+        use F4\DB;
+        use F4\DB\OnConditionCollection as matching;
+
+        // Accounts with an open task or with a project nobody manages
+        $accounts = DB::select('p.accountUUID')
+            ->from('project p')
+            ->join('task t')->on(matching::of('t.projectUUID', 'p.projectUUID'))
+            ->where(['t.completed' => false])
+            ->union()
+            ->select('accountUUID')
+            ->from('project')
+            ->where(['managerUUID' => null])
+            ->asTable();
+    p <code>union()</code> drops duplicate rows, and <code>unionAll()</code> keeps them. <code>intersect()</code> and <code>except()</code> follow the same pattern. Use <code>selectDistinct()</code> to remove duplicates from a single query.
 
 block references
   li
