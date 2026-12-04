@@ -1,0 +1,80 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "execution-order", "toc": "Execution order", "title": "Execution order"},
+      {"id": "basic", "level": "Basic", "title": "Set a header on one route"},
+      {"id": "advanced", "level": "Advanced", "title": "Set a header for one group"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Render a fallback from an app module"},
+    ]
+
+block prerequisites
+  | Register the route and any app-wide middleware in the <a href="../modules/#basic">module constructor</a>, where F4 provides <code>$f4</code>.
+
+block content
+  +section("execution-order")
+    p After the handler returns, the response flows from route <code>after()</code> through group <code>after()</code> to app-wide <code>$f4-&gt;after()</code>. The response emitter runs later. <a href="../before-middleware/#execution-order">Before middleware</a> runs from the app toward the route.
+    p An after callback receives <code>($response, $request, $context)</code>. The context is the group at group scope, the route at route scope, and the final matched route or <code>null</code> at app scope. Return the updated response when using methods such as <code>withHeader()</code>, which return a new instance.
+    p An early response returned by route <code>before()</code> skips the route’s <code>after()</code>. An exception skips the remaining after callbacks in the scope it exits. If an <a href="../exception-handlers/">exception handler</a> handles it, outer after callbacks may still run.
+  +section("basic")
+    p Give a public project listing a short cache lifetime when every caller can receive the same published data. The handler builds the result and the after callback sets its HTTP header.
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use F4\Core\{ResponseInterface, Route};
+
+        $route = Route::get('/projects/public.json', fn(): array => Projects::fetch(['projectUUID', 'code'])
+            ->matching(['isPublic' => true])
+            ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+            ->limitedTo(20)
+            ->asTable()
+        )->after(fn(ResponseInterface $response): ResponseInterface =>
+            $response->withHeader('Cache-Control', 'public, max-age=60')
+        );
+    p This uses the <a href="../relations/">Projects entity</a>. Callbacks can also read the handler’s output with <code>getData()</code> or pass template-only values with <code>setMetaData()</code>.
+  +section("advanced")
+    p Apply <code>private, no-store</code> to the responses from a <a href="../route-groups/#sophisticated">staff group</a>. A single callback covers both HTML and JSON routes within that group.
+    +code("ProjectsModule.php · attach before registering the group")
+      :esc
+        use F4\Core\ResponseInterface;
+
+        $management->after(fn(ResponseInterface $response): ResponseInterface =>
+            $response->withHeader('Cache-Control', 'private, no-store')
+        );
+    p Add the rule to the group’s existing after callback if it already has one. Each route, group, and app has one after callback. A second <code>after()</code> call on the same scope throws <code>Response middleware already set</code>.
+  +section("sophisticated")
+    p A module can register an app-wide response callback on the shared API. Give an unmatched request a 404 response with the page or JSON body appropriate to its format.
+    +code("App module · imports and constructor registration")
+      :esc
+        use F4\Core\{RequestInterface, ResponseInterface, Route};
+
+        $f4->after(function (
+            ResponseInterface $response,
+            RequestInterface $request,
+            ?Route $route,
+        ): ResponseInterface {
+            if ($route !== null || $response->getStatusCode() !== 200) {
+                return $response;
+            }
+
+            $response = $response->withStatus(404);
+
+            return match ($response->getResponseFormat()) {
+                'text/html' => $response->setTemplate('404.pug'),
+                'application/json' => $response->setData(['error' => 'Not found']),
+                default => $response,
+            };
+        });
+    p The starter includes <code>templates/404.pug</code>. The third argument is <code>null</code> when no route matches. <code>$f4-&gt;after()</code> covers the whole app even from a feature module. Use a group callback for a module’s own routes.
+
+block references
+  li
+    a(href="../response-metadata/") Pass HTML metadata and JSON headers
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Router.php") Router and app-wide middleware
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/ResponseMiddleware.php") Response middleware callback arguments
+  li
+    a(href="../before-middleware/") Before middleware
+  li
+    a(href="../exception-handlers/") Exception handlers

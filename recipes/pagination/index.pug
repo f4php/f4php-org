@@ -1,0 +1,79 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Add a filter when it is present"},
+      {"id": "advanced", "level": "Advanced", "title": "Add numbered pages and a total"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Continue from the last row"},
+    ]
+
+block prerequisites
+  | These snippets use PostgreSQL and a <code>project</code> table with <code>projectUUID</code>, <code>code</code>, and <code>enabled</code>. The caller supplies validated inputs. <a href="../../examples/projects.sql" download>Example schema and data</a>.
+
+block content
+  +section("basic")
+    p Build a normal condition array before starting the query. Test for <code>null</code> so an explicit <code>false</code> still filters for disabled projects.
+    +code("Project list · PHP")
+      :esc
+        use F4\DB;
+
+        $filter = [];
+        if ($enabled !== null) {
+            $filter['enabled'] = $enabled;
+        }
+
+        $projects = DB::select(['projectUUID', 'code'])
+            ->from('project')
+            ->where($filter)
+            ->orderBy('code', 'projectUUID')
+            ->limit(20)
+            ->asTable();
+  +section("advanced")
+    p Add a bound prefix search, then use the same conditions for the page and its count. The unique ID breaks ties in the ordering.
+    +code("Numbered pages · PHP")
+      :esc
+        use F4\DB;
+
+        if ($search !== '') {
+            $filter['"code" ILIKE {#}'] = addcslashes($search, '%_\\') . '%';
+        }
+
+        $projects = DB::select(['projectUUID', 'code'])
+            ->from('project')
+            ->where($filter)
+            ->orderBy('code', 'projectUUID')
+            ->limit(20, ($page - 1) * 20)
+            ->asTable();
+
+        $total = (int) DB::select('COUNT(*)')
+            ->from('project')
+            ->where($filter)
+            ->asValue();
+    p Start <code>$page</code> at 1. This uses the <code>$filter</code> from Basic. PostgreSQL treats the escaped <code>%</code> and <code>_</code> in the search as literal characters.
+  +section("sophisticated")
+    p Use a cursor for deep scrolling on a large list. Carry both sort keys in the cursor and compare them in the same order as the query’s sort.
+    +code("Cursor pagination · PHP")
+      :esc
+        use F4\DB;
+
+        if ($after !== null) {
+            $filter['("code", "projectUUID") > ({#}, {#})'] = [
+                $after['code'],
+                $after['projectUUID'],
+            ];
+        }
+
+        $projects = DB::select(['projectUUID', 'code'])
+            ->from('project')
+            ->where($filter)
+            ->orderBy('code', 'projectUUID')
+            ->limit(20)
+            ->asTable();
+    p Use the last row’s <code>code</code> and <code>projectUUID</code> for the next cursor. Keep both columns non-null and add an index on that pair if this access pattern warrants it. Use the same filters each time.
+
+block references
+  li
+    a(href="https://github.com/f4php/db/blob/main/recipes/pagination.php") Executable pagination recipe
+  li
+    a(href="https://github.com/f4php/db/blob/main/recipes/optional-filters.php") Executable optional filters recipe

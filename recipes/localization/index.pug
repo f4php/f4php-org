@@ -1,0 +1,116 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Translate the Projects page"},
+      {"id": "advanced", "level": "Advanced", "title": "Pass variables and choose plural forms"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Give readers a stable language URL"},
+    ]
+
+block prerequisites
+  | Register the route in the <a href="../modules/#basic">module constructor</a> and edit your active <a href="../configuration/">F4 configuration</a>.
+
+block content
+  +section("basic")
+    p Define supported locales in <code>Config::LOCALES</code>. Each entry gives F4 a URL suffix, a list of Fluent resource files, and a weight. Add the resource paths to your existing entries if the app already uses these locales.
+    +code("Active F4\\Config class · locale constants")
+      :esc
+        public const string DEFAULT_LOCALE = 'en';
+        public const array LOCALES = [
+            'en' => [
+                'extensions' => ['.en'],
+                'resources' => [__DIR__ . '/../localization/projects.en.ftl'],
+                'weight' => 1,
+            ],
+            'fr' => [
+                'extensions' => ['.fr'],
+                'resources' => [__DIR__ . '/../localization/projects.fr.ftl'],
+                'weight' => 1,
+            ],
+        ];
+    +code("localization/projects.en.ftl")
+      :esc
+        projects-title = Project directory
+        projects-intro = Browse the published projects.
+    +code("localization/projects.fr.ftl")
+      :esc
+        projects-title = Répertoire des projets
+        projects-intro = Consultez les projets publiés.
+    p Replace the Projects template. F4 gives Pug the translation callable <code>$t()</code> and the selected <code>$locale</code>.
+    +code("templates/projects/index.pug")
+      :esc
+        doctype html
+        html(lang=$locale)
+          head
+            meta(charset="utf-8")
+            title= $t('projects-title')
+          body
+            main
+              h1= $t('projects-title')
+              p= $t('projects-intro')
+    p Open <code>/projects.en</code> and <code>/projects.fr</code> to render the same route in each language. Keep the keys in both files. Under the default settings, a missing key in the selected locale renders as an empty string.
+  +section("advanced")
+    p Let the handler supply a number and each Fluent resource supply the wording. An exact <code>[0]</code> branch handles the empty state, <code>[one]</code> uses the locale’s singular category, and <code>*[other]</code> is the fallback variant.
+    +code("localization/projects.en.ftl · add a count message")
+      :esc
+        projects-count = { $count ->
+            [0] No published projects
+            [one] One published project
+           *[other] { $count } published projects
+        }
+    +code("localization/projects.fr.ftl · add a count message")
+      :esc
+        projects-count = { $count ->
+            [0] Aucun projet publié
+            [one] Un projet publié
+           *[other] { $count } projets publiés
+        }
+    p Use the <a href="../relations/">Projects entity</a> and <a href="../../examples/projects.sql" download>example schema</a> to query the count. Pass that number to <code>$t()</code> as <code>count</code>. Fluent refers to it as <code>$count</code> in the message.
+    +code("ProjectsModule.php · replace the /projects route")
+      :esc
+        use F4\Core\Route;
+
+        $route = Route::get('/projects', fn(): array => [
+            'publishedCount' => (int) Projects::count()
+                ->matching(['isPublic' => true])
+                ->asValue(),
+        ])->setTemplate('projects/index.pug');
+    +code("templates/projects/index.pug · add inside main")
+      :esc
+        p= $t('projects-count', ['count' => $response['data']['publishedCount']])
+    p By default, Fluent wraps each inserted value in invisible Unicode isolation marks (U+2068 and U+2069), so <code>3 published projects</code> contains two extra characters. They keep mixed left-to-right and right-to-left text readable, but they also end up in a <code>&lt;title&gt;</code>, in JSON, or in string comparisons. If your app has no right-to-left locales, turn them off in the active configuration.
+    +code("Active F4\\Config class · optional")
+      :esc
+        public const array LOCALIZER_OPTIONS = [
+            ...parent::LOCALIZER_OPTIONS,
+            'useIsolating' => false,
+        ];
+  +section("sophisticated")
+    p Use links with locale suffixes for an explicit, shareable language choice. F4 strips the locale suffix before routing, so both links match the same <code>/projects</code> declaration.
+    +code("templates/projects/index.pug · add inside body")
+      :esc
+        nav
+          a(href="/projects.en" lang="en" hreflang="en") English
+          a(href="/projects.fr" lang="fr" hreflang="fr") Français
+    p F4 uses the first configured locale it finds in this order:
+    ol
+      li The URL locale suffix, such as <code>.fr</code>.
+      li The value in <code>$_SESSION['F4']['locale']</code>. With sessions and <code>REMEMBER_LOCALE</code> enabled, F4 saves the selected locale there.
+      li Matching <code>Accept-Language</code> entries in descending quality order, with <code>LOCALE_HEADERS</code> enabled. Include <code>fr</code> in the header or configure <code>fr_CA</code> if you want to match <code>fr-CA</code> requests.
+      li <code>Config::DEFAULT_LOCALE</code>.
+    p Put the locale suffix before the <a href="../response-formats/">response format suffix</a>, as in <code>/projects.fr.json</code>. To return a translated message from PHP, use the same localizer callable that F4 passes to Pug.
+    +code("Translate within a PHP handler")
+      :esc
+        $translate = $f4->getLocalizer()->getTranslateFunction();
+        $title = $translate('projects-title');
+
+block references
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Localizer.php") Fluent resource loading and translation
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core.php") Locale selection during F4 startup
+  li
+    a(href="../configuration/") Define app-wide configuration
+  li
+    a(href="../response-formats/") Choose a route’s response format

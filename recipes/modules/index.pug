@@ -1,0 +1,114 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Register your first route"},
+      {"id": "advanced", "level": "Advanced", "title": "Group routes for one feature"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Share access rules across the group"},
+    ]
+
+block prerequisites
+  | Start with the F4 starter and edit the active <a href="../configuration/">application configuration</a>.
+
+block content
+  +section("basic")
+    p Implement <code>ModuleInterface</code> and add the module class to <code>Config::MODULES</code>. During startup F4 instantiates each listed module and passes its <code>CoreApiInterface</code> by reference. Keep the <code>&amp;</code> in the constructor signature.
+    +code("src/App/Projects/ProjectsModule.php")
+      :esc
+        <?php
+
+        namespace App\Projects;
+
+        use F4\Core\{CoreApiInterface, Route};
+        use F4\ModuleInterface;
+
+        final class ProjectsModule implements ModuleInterface
+        {
+            public function __construct(CoreApiInterface &$f4)
+            {
+                $route = Route::get('/projects', fn(): array => ['title' => 'Projects'])
+                    ->setTemplate('projects/index.pug');
+
+                $f4->addRoute($route);
+            }
+        }
+    +code("Active F4\\Config class · MODULES constant")
+      :esc
+        public const array MODULES = [
+            \App\Tutorial\TutorialModule::class,
+            \App\Projects\ProjectsModule::class,
+        ];
+    +code("templates/projects/index.pug")
+      :esc
+        h1= $response['data']['title']
+    p Keep any existing module entries you need. Visit <code>/projects</code> to try the route. F4 passes <code>$f4</code> to the constructor during startup. Declare the route first, then register it with <code>$f4-&gt;addRoute($route)</code>. F4 calls its handler when a request matches.
+    p The starter maps <code>App\</code> to <code>src/App</code>. To put a module in a custom namespace, add a PSR-4 mapping under <code>autoload.psr-4</code> in <code>composer.json</code>.
+    +code("composer.json · excerpt")
+      :esc
+        {
+          "autoload": {
+            "psr-4": {
+              "App\\": "src/App",
+              "Acme\\Backoffice\\": "src/Backoffice"
+            }
+          }
+        }
+    p With this mapping, put <code>Acme\Backoffice\ReportsModule</code> in <code>src/Backoffice/ReportsModule.php</code>, run <code>composer dump-autoload</code>, and add <code>\Acme\Backoffice\ReportsModule::class</code> to <code>Config::MODULES</code>.
+  +section("advanced")
+    p As the feature grows, register a route group with a common path prefix. This group serves <code>/projects/</code> and <code>/projects/settings.json</code>, using the shared page size from the configuration recipe.
+    +code("ProjectsModule.php · imports and constructor")
+      :esc
+        use F4\Config;
+        use F4\Core\{CoreApiInterface, Route, RouteGroup};
+
+        // Inside ProjectsModule:
+        public function __construct(CoreApiInterface &$f4)
+        {
+            $group = RouteGroup::fromRoutes(
+                Route::get('/', fn(): array => ['title' => 'Projects'])
+                    ->setTemplate('projects/index.pug'),
+                Route::get('/settings.json', fn(): array => [
+                    'pageSize' => Config::PROJECTS_PAGE_SIZE,
+                ]),
+            )->setPathPrefix('/projects');
+
+            $f4->addRouteGroup($group);
+        }
+    p Replace the Basic constructor with this one and update the imports at the top of the file. The group supplies the prefix for both route paths.
+  +section("sophisticated")
+    p When every route in the group requires the same permission, register the check once with <code>before()</code>. Add shared response headers for the signed-in area with <code>after()</code>.
+    +code("ProjectsModule.php · additional imports")
+      :esc
+        use F4\Core\Exception\HttpException;
+        use F4\Core\ResponseInterface;
+    +code("ProjectsModule.php · before registering the group")
+      :esc
+        $group->before(function () use ($f4): void {
+            if ($f4->getSessionManager()->get('canReadProjects') !== true) {
+                throw new HttpException('Forbidden', 403);
+            }
+        });
+
+        $group->after(fn(ResponseInterface $response): ResponseInterface =>
+            $response->withHeader('Cache-Control', 'private, no-store')
+        );
+
+        $f4->addRouteGroup($group);
+    p This example assumes the app has sessions enabled and its sign-in flow sets <code>canReadProjects</code> after checking permission. Replace the final <code>$f4-&gt;addRouteGroup($group)</code> call from Advanced with this block. Keep individual row access rules in the query when permissions vary by project.
+
+block references
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/ModuleInterface.php") ModuleInterface constructor signature
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/CoreApiInterface.php") Core API available to modules
+  li
+    a(href="https://github.com/f4php/f4/blob/main/src/App/Tutorial/TutorialModule.php") F4 starter tutorial module
+  li
+    a(href="../route-groups/") Route groups
+  li
+    a(href="../before-middleware/") Before middleware
+  li
+    a(href="../after-middleware/") After middleware
+  li
+    a(href="../exception-handlers/") Exception handlers

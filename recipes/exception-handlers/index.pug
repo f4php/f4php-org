@@ -1,0 +1,122 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "handler-order", "toc": "Which handler runs", "title": "Which handler runs"},
+      {"id": "basic", "level": "Basic", "title": "Return 404 for one route"},
+      {"id": "advanced", "level": "Advanced", "title": "Redirect from a group when sign-in is required"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Share a fallback across the app"},
+    ]
+
+block prerequisites
+  | Register the route, group, and app-wide fallback in the <a href="../modules/#basic">module constructor</a>. F4 passes <code>$f4</code> to the constructor. Put imports at the top of the file and give application exceptions their own classes.
+
+block content
+  +section("handler-order")
+    p For an exception raised inside a route, F4 looks for a route handler first, then a group handler, then an app-wide handler. An exception raised earlier starts at its own scope. A handler that throws passes the exception to an outer scope.
+    p Within each scope, the first registered handler whose type matches with <code>instanceof</code> wins. Register subclasses before broader types. The callback receives <code>($exception, $request, $response, $route)</code>, with a fifth group argument for group handlers. The route can be <code>null</code> at app scope.
+    p Return an F4 response to set status, headers, and body or template. Any other return value becomes the response data and leaves the status as set on the response.
+  +section("basic")
+    p Throw a domain exception when a public project is missing. Attach the JSON 404 response to the route that knows how to present this failure.
+    +code("src/App/Projects/ProjectNotFound.php")
+      :esc
+        <?php
+
+        namespace App\Projects;
+
+        final class ProjectNotFound extends \RuntimeException {}
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use F4\Core\{RequestInterface, ResponseInterface, Route};
+
+        $route = Route::get('/projects/{projectUUID:uuid4}.json', function (string $projectUUID): array {
+            return Projects::fetch(['projectUUID', 'code'])
+                ->matching(['projectUUID' => $projectUUID, 'isPublic' => true])
+                ->asRow()
+                ?? throw new ProjectNotFound();
+        })->on(ProjectNotFound::class, fn(
+            ProjectNotFound $exception,
+            RequestInterface $request,
+            ResponseInterface $response,
+        ): ResponseInterface => $response
+            ->withStatus(404)
+            ->setData(['error' => 'Project not found'])
+        );
+    p Use the <a href="../relations/">Projects entity</a> for the lookup. The JSON body contains the public message supplied by the handler.
+  +section("advanced")
+    p Make a group of HTML pages require sign-in. Throw from group <code>before()</code> and catch the exception at that group’s scope, before any protected route runs.
+    +code("src/App/Projects/SignInRequired.php")
+      :esc
+        <?php
+
+        namespace App\Projects;
+
+        final class SignInRequired extends \RuntimeException {}
+    +code("ProjectsModule.php · imports and group registration")
+      :esc
+        use F4\Core\{RequestInterface, ResponseInterface, Route, RouteGroup};
+
+        $staff = RouteGroup::fromRoutes(
+            Route::get('/overview.html', fn(): array => ['title' => 'Staff projects'])
+                ->setTemplate('projects/index.pug'),
+        )
+            ->setPathPrefix('/projects/staff')
+            ->before(function () use ($f4): void {
+                if (!$f4->getSessionManager()->get('userUUID')) {
+                    throw new SignInRequired();
+                }
+            })
+            ->on(SignInRequired::class, fn(
+                SignInRequired $exception,
+                RequestInterface $request,
+                ResponseInterface $response,
+            ): ResponseInterface => $response->withRedirect('/login'));
+
+        $f4->addRouteGroup($staff);
+    p This example assumes sessions are enabled and a public <code>/login</code> route sets <code>userUUID</code> at sign-in. Keep that route outside the protected group so guests can reach it. Apply any additional project permissions after sign-in.
+  +section("sophisticated")
+    p Register a known failure with <code>$f4-&gt;on()</code> for routes that let it bubble up. In this example the project service raises an application exception when it is temporarily unavailable.
+    +code("src/App/Projects/ProjectServiceUnavailable.php")
+      :esc
+        <?php
+
+        namespace App\Projects;
+
+        final class ProjectServiceUnavailable extends \RuntimeException {}
+    +code("App module · imports and constructor registration")
+      :esc
+        use App\Projects\ProjectServiceUnavailable;
+        use F4\Core\{RequestInterface, ResponseInterface};
+
+        $f4->on(ProjectServiceUnavailable::class, function (
+            ProjectServiceUnavailable $exception,
+            RequestInterface $request,
+            ResponseInterface $response,
+        ): ResponseInterface {
+            $response = $response
+                ->withStatus(503)
+                ->withHeader('Retry-After', '60')
+                ->setData(['error' => 'Project service temporarily unavailable']);
+
+            if ($response->getResponseFormat() === 'text/html') {
+                return $response->setTemplate('errors/unavailable.pug');
+            }
+
+            return $response;
+        });
+    +code("templates/errors/unavailable.pug")
+      :esc
+        h1 Project service unavailable
+        p= $response['data']['error']
+    p Register the fallback once in an app module. <code>$f4-&gt;on()</code> handles failures that reach the router. To restrict a handler to the module’s own routes, put it on their group.
+
+block references
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/ExceptionHandlerTrait.php") Exception matching and registration
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Router.php") Application fallback in the router
+  li
+    a(href="../before-middleware/") Before middleware
+  li
+    a(href="../after-middleware/") After middleware

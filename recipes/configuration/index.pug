@@ -1,0 +1,103 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Declare and read a constant"},
+      {"id": "advanced", "level": "Advanced", "title": "Select a file for each environment"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Generate a server’s local.php"},
+    ]
+
+block prerequisites
+  | Use the <a href="https://github.com/f4php/f4">F4 starter</a>, which includes the environment mappings, bootstrap file, and config generator.
+
+block content
+  +section("basic")
+    p The active environment file defines <code>F4\Config</code> and extends <code>F4\AbstractConfig</code>. Override framework settings with constants of the same type, and add your own constants for values shared across the app.
+    +code("config/local.php · excerpt")
+      :esc
+        <?php
+
+        namespace F4;
+
+        class Config extends AbstractConfig
+        {
+            // Keep the other constants from the starter config.
+            public const bool DEBUG_MODE = true;
+            public const int PROJECTS_PAGE_SIZE = 20;
+            public const int PROJECTS_MAX_PAGE_SIZE = 100;
+        }
+    +code("Read the value in application code · PHP")
+      :esc
+        use F4\Config;
+
+        $pageSize = Config::PROJECTS_PAGE_SIZE;
+    p PHP class constants are immutable. Once the bootstrap loads <code>F4\Config</code>, application code reads the same values throughout execution. Keep request inputs and user preferences in request or application state.
+    p Because settings are constants, they also work where PHP accepts only constant expressions, such as default argument values and attribute arguments:
+    +code("A route handler · PHP")
+      :esc
+        use F4\Config;
+        use F4\Core\Route;
+        use F4\Core\Validator\{CastInt, Max, Min};
+
+        Route::get('/projects', function (
+            #[CastInt, Min(1), Max(Config::PROJECTS_MAX_PAGE_SIZE)]
+            int $limit = Config::PROJECTS_PAGE_SIZE,
+        ): array {
+            // ...
+        });
+    p To use <code>templates/index.pug</code> as the default page template, declare <code>public const string DEFAULT_TEMPLATE = 'index.pug';</code> in the active configuration. A route can choose another template with <code>setTemplate()</code>.
+    p Enable <code>DEBUG_MODE</code> in your local configuration to <a href="../debugger/#basic">open F4’s built-in debugger</a>.
+  +section("advanced")
+    p Map environment names to configuration files under <code>extra.f4.environments</code> in <code>composer.json</code>. Each file defines the same <code>F4\Config</code> class with values for that environment. Include any app constants its modules use.
+    +code("composer.json · excerpt")
+      :esc
+        {
+          "extra": {
+            "f4": {
+              "environments": {
+                "default": { "config": "config/default.php" },
+                "local": {
+                  "config": "config/local.php",
+                  "server": "localhost:8080"
+                },
+                "production": { "config": "config/production.php" }
+              }
+            }
+          }
+        }
+    p When <code>F4_ENVIRONMENT</code> is unset, the starter tries <code>local</code> then <code>default</code>, and loads the first mapped file that exists. <code>default.php</code> is committed with the starter. <code>local.php</code> is generated per installation and ignored by Git. When the variable names an environment, the starter tries that one, then <code>default</code>. Use named environments to run <a href="../deployment/#sophisticated">different configs on one codebase</a>, such as one per tenant.
+  +section("sophisticated")
+    p A server is one more installation with its own <code>local.php</code>. Commit the production settings as <code>config/production.php</code>, and mark each value the server supplies with its source.
+    +code("config/production.php · excerpt")
+      :esc
+        <?php
+
+        namespace F4;
+
+        use F4\Config\FromEnvironmentVariable;
+        use F4\Config\SensitiveParameter;
+
+        class Config extends AbstractConfig
+        {
+            // Keep the module list and template paths here.
+            public const bool DEBUG_MODE = false;
+
+            #[SensitiveParameter]
+            #[FromEnvironmentVariable(name: 'F4_DB_PASSWORD')]
+            public const string DB_PASSWORD = '';
+        }
+    +code("On the server, in the deployed checkout")
+      :esc
+        composer run create-config -- production > config/local.php
+    p The generator reads <code>F4_DB_PASSWORD</code> and writes it into <code>local.php</code> as a PHP constant, so the server loads its config by the same rule as your laptop. <code>\#[SensitiveParameter]</code> stays on the constant and hides it in the debugger. The starter ignores <code>config/*</code> except its own files, so add <code>!config/production.php</code> to <code>.gitignore</code>. <a href="../deployment/">Deploy with a generated configuration</a> covers <code>.env</code> and INI sources and per-tenant configs.
+
+block references
+  li
+    a(href="https://github.com/f4php/f4#configuring-your-project") F4 starter configuration guide
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/AbstractConfig.php") Framework defaults in AbstractConfig
+  li
+    a(href="https://github.com/f4php/f4/blob/main/public/index.php") Environment loading in the starter
+  li
+    a(href="../localization/") Configure locales and translation resources

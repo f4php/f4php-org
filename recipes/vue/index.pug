@@ -1,0 +1,140 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Mount a component beside the content"},
+      {"id": "advanced", "level": "Advanced", "title": "Reuse a widget as a custom element"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Load optional data from a JSON route"},
+    ]
+
+block prerequisites
+  | Use <code>vite-plugin-f4</code> and <code>@vitejs/plugin-vue</code> in the Vite config. Register the JSON route in the <a href="../modules/#basic">module constructor</a>. Both are set up in the <a href="https://github.com/f4php/f4">F4 starter</a>. <a href="../../examples/projects.sql" download>Example schema and data</a>.
+
+block content
+  +section("basic")
+    p Render project rows in Pug. Register a Vue component with <code>vite:resource</code> and select an empty mount point; <code>vite:bundle</code> emits the scripts for that bundle.
+    +code("templates/projects/index.pug")
+      :esc
+        vite:resource(src="./CopyLink.vue" name="CopyLink" element="#copy-link" bundle="projects")
+
+        html
+          head
+            title Projects
+            vite:bundle(name="projects")
+          body
+            h1 Projects
+            ul
+              each $project in $response['data']
+                li= $project['code']
+            #copy-link
+    +code("templates/projects/CopyLink.vue")
+      :esc
+        <script setup>
+        import { ref } from 'vue';
+
+        const status = ref('');
+        async function copyLink() {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            status.value = 'Link copied';
+          } catch {
+            status.value = 'Copy the link from the address bar';
+          }
+        }
+        </script>
+
+        <template>
+          <button type="button" @click="copyLink">Copy page link</button>
+          <span role="status">{{ status }}</span>
+        </template>
+  +section("advanced")
+    p When every project row needs the same control, register a Vue custom element and pass each row’s link as a prop.
+    +code("Pug template · excerpts")
+      :esc
+        vite:resource(src="./CopyProjectLink.ce.vue" name="CopyProjectLink" custom-element="copy-project-link" bundle="projects")
+
+        //- Inside the server-rendered list:
+        each $project in $response['data']
+          li
+            - $url = '/projects/' . rawurlencode($project['projectUUID'])
+            a(href=$url)= $project['code']
+            copy-project-link(url=$url)
+    +code("CopyProjectLink.ce.vue · copy of the Basic component with these changes")
+      :esc
+        const props = defineProps({ url: { type: String, required: true } });
+
+        // In copyLink(), pass the absolute link to writeText():
+        await navigator.clipboard.writeText(new URL(props.url, window.location.origin).href);
+    p The existing bundle still loads in the page head. The project link is usable as soon as the server HTML arrives.
+  +section("sophisticated")
+    p For a public project page, load recent tasks when the reader asks for them. The primary project information stays in PHP-rendered HTML. Add a second Vue mount with the same bundle and pass the JSON URL as a <code>data-url</code> attribute. The Vite plugin passes the mount element’s dataset to Vue as props.
+    +code("Pug template · project detail excerpts")
+      :esc
+        vite:resource(src="./RecentTasks.vue" name="RecentTasks" element="#recent-tasks" bundle="projects")
+
+        //- Beside the server-rendered project details:
+        - $tasksUrl = '/projects/' . rawurlencode($project['projectUUID']) . '/tasks.json'
+        #recent-tasks(data-url=$tasksUrl)
+    +code("RecentTasks.vue")
+      :esc
+        <script setup>
+        import { ref } from 'vue';
+
+        const rows = ref(null);
+        const loading = ref(false);
+        const error = ref('');
+        const props = defineProps({ url: { type: String, required: true } });
+
+        async function loadTasks() {
+          loading.value = true;
+          error.value = '';
+
+          try {
+            const response = await fetch(props.url);
+            if (!response.ok) throw new Error('Request failed');
+            rows.value = await response.json();
+          } catch {
+            error.value = 'Could not load tasks. Try again.';
+          } finally {
+            loading.value = false;
+          }
+        }
+        </script>
+
+        <template>
+          <button v-if="rows === null" type="button" :disabled="loading" @click="loadTasks">
+            {{ loading ? 'Loading…' : 'Show recent tasks' }}
+          </button>
+          <p v-if="error" role="status">{{ error }}</p>
+          <ul v-if="rows?.length">
+            <li v-for="task in rows" :key="task.taskUUID">{{ task.title }}</li>
+          </ul>
+          <p v-else-if="rows !== null" role="status">No recent tasks</p>
+        </template>
+    +code("ProjectsModule.php · JSON endpoint")
+      :esc
+        use F4\Core\Route;
+        use F4\DB;
+
+        $route = Route::get('/projects/{projectUUID:uuid4}/tasks.json', function (string $projectUUID): array {
+            $visibleProject = DB::select('projectUUID')
+                ->from('project')
+                ->where(['projectUUID' => $projectUUID, 'isPublic' => true]);
+
+            return DB::select(['taskUUID', 'title'])
+                ->from('task')
+                ->where(['"projectUUID" IN ({#::#})' => $visibleProject, 'isPublic' => true])
+                ->orderBy(['createdAt' => 'desc', 'taskUUID' => 'desc'])
+                ->limit(5)
+                ->asTable();
+        });
+    p F4 <a href="../response-formats/">selects the JSON emitter</a> from the <code>.json</code> request suffix. This example assumes a public flag on both tables. Use the same authorization and row filters as the hosting page if you adapt it to private data.
+
+block references
+  li
+    a(href="https://github.com/f4php/vite-plugin-f4#pug-tag-workflow") Vite resource and bundle tags
+  li
+    a(href="https://github.com/f4php/f4/blob/main/vite.config.js") F4’s Vue and Vite configuration
+  li
+    a(href="../routes/") Declare the PHP route

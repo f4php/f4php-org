@@ -1,0 +1,176 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Burn production values into local.php"},
+      {"id": "advanced", "level": "Advanced", "title": "Read values from .env and INI files"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Serve several tenants from one codebase"},
+      {"id": "sources", "toc": "Value sources", "title": "Value sources", "headingId": "config-source-reference-title"},
+    ]
+
+block prerequisites
+  | Start from <a href="../configuration/">Define app-wide configuration</a>: an <code>F4\Config</code> class per environment, mapped in <code>composer.json</code>, and the starter’s <code>create-config</code> script.
+
+block content
+  +section("basic")
+    p Every installation starts with the same two files. <code>config/default.php</code> ships with the starter and is committed. <code>config/local.php</code> belongs to one installation: <code>composer create-project</code> generates it from <code>default.php</code>, and the starter’s <code>.gitignore</code> keeps it out of Git. When <code>F4_ENVIRONMENT</code> is unset, the starter loads <code>local.php</code>, or <code>default.php</code> if that file doesn’t exist.
+    p A production server is one more installation, so it runs on its own <code>local.php</code> too. Commit your production settings as <code>config/production.php</code>, which the starter already maps to the <code>production</code> environment. Mark each value that comes from the server with its source.
+    +code("config/production.php · excerpt")
+      :esc
+        <?php
+
+        namespace F4;
+
+        use F4\Config\FromEnvironmentVariable;
+        use F4\Config\SensitiveParameter;
+
+        class Config extends AbstractConfig
+        {
+            // Keep the module list and template paths here.
+            public const bool DEBUG_MODE = false;
+
+            #[FromEnvironmentVariable(name: 'F4_DB_HOST')]
+            public const string DB_HOST = 'localhost';
+
+            #[SensitiveParameter]
+            #[FromEnvironmentVariable(name: 'F4_DB_PASSWORD')]
+            public const string DB_PASSWORD = '';
+        }
+    +code(".gitignore · excerpt")
+      :esc
+        config/*
+        !config/default.php
+        !config/production.php
+    p The starter ignores everything in <code>config/</code> except its own files, so add the exception for <code>production.php</code>. Then burn the values into the server’s <code>local.php</code>:
+    +code("On the server, in the deployed checkout")
+      :esc
+        composer run create-config -- production > config/local.php
+    p The generator loads <code>production.php</code>, reads each marked value and writes every constant as a PHP literal. Your laptop’s <code>local.php</code> and the server’s work the same way and load by the same rule. Only the provenance of their values differs: you write one, and the generator writes the other from the server’s environment. Leave <code>F4_ENVIRONMENT</code> unset on the server.
+    p If a variable is unset, its constant becomes <code>null</code>, and PHP refuses to load the file for a non-nullable constant. Run <code>php -l config/local.php</code> to catch that before the app reloads. <code>\#[SensitiveParameter]</code> stays on the constant, so the <a href="../debugger/">debugger</a> hides the password. The file also contains every framework default, including template paths resolved where the generator ran, so generate it where the app runs: on the server, or in the container’s entrypoint so variables injected at start are picked up. Make it readable by the PHP service account only. If OPcache runs with <code>opcache.validate_timestamps=0</code>, reload PHP-FPM after regenerating it.
+  +section("advanced")
+    p When the deploy pipeline writes a <code>.env</code> file instead of exporting variables, read the same constants with <code>\#[FromIniFile]</code>. The file name is relative to the project root, next to <code>composer.json</code>.
+    +code(".env · written by the pipeline, not committed")
+      :esc
+        # Production database
+        F4_DB_HOST="db.internal"
+        F4_DB_PASSWORD="s3cr;et!x"
+    +code("config/production.php · excerpt")
+      :esc
+        #[FromIniFile(name: 'F4_DB_HOST', file: '.env')]
+        public const string DB_HOST = 'localhost';
+
+        #[SensitiveParameter]
+        #[FromIniFile(name: 'F4_DB_PASSWORD', file: '.env')]
+        public const string DB_PASSWORD = '';
+    p The generator parses the file with PHP’s INI parser in typed mode. A plain <code>KEY=value</code> file is valid INI, but a few habits from other <code>.env</code> loaders are not:
+    ul
+      li Quote string values. Unquoted <code>!</code>, <code>~</code> or parentheses stop the parser. Unquoted <code>&amp;</code>, <code>|</code> and <code>^</code> are bitwise operators, so <code>a&amp;b</code> silently becomes <code>0</code>. Inside double quotes, <code>;</code> and <code>#</code> are literal.
+      li Lines starting with <code>#</code> or <code>;</code> are comments. After an unquoted value, <code>; note</code> is a comment, but <code># note</code> becomes part of the value.
+      li <code>export KEY=value</code> defines a key named <code>export KEY</code>. Drop the prefix.
+      li Unquoted <code>true</code>, <code>on</code> and <code>yes</code> become <code>true</code>. <code>false</code>, <code>off</code>, <code>no</code> and <code>none</code> become <code>false</code>, <code>null</code> becomes <code>null</code>, and numbers become <code>int</code> or <code>float</code>. Quote them to keep a string.
+    p A missing <code>.env</code> stops the generator with an error. A missing key becomes <code>null</code>, like an unset variable. The running app never reads <code>.env</code>, so the pipeline can delete it once <code>local.php</code> is written.
+    p INI also holds what a <code>.env</code> file can’t: lists, keyed maps and sections. Without <code>file:</code>, <code>\#[FromIniFile]</code> reads <code>settings.ini</code> in the project root, which suits structured settings that aren’t secret.
+    +code("settings.ini")
+      :esc
+        [access]
+        ADMIN_EMAILS[] = "ops@example.org"
+        ADMIN_EMAILS[] = "lead@example.org"
+        RATE_LIMITS[api] = 60
+        RATE_LIMITS[web] = 600
+    +code("config/production.php · excerpt")
+      :esc
+        #[FromIniFile(name: 'ADMIN_EMAILS')]
+        public const array ADMIN_EMAILS = [];
+
+        #[FromIniFile(name: 'RATE_LIMITS')]
+        public const array RATE_LIMITS = [];
+    p The generator writes <code>['ops@example.org', 'lead@example.org']</code> and <code>['api' =&gt; 60, 'web' =&gt; 600]</code>. Sections only group lines: keys are read without them, so each key must be unique across the file. A value such as <code>"${F4_RELEASE}"</code> reads the environment, but an unset variable becomes an empty string, not <code>null</code>, so <code>php -l</code> can’t catch it. Read required secrets with <code>\#[FromEnvironmentVariable]</code>.
+  +section("sophisticated")
+    p Environments in <code>composer.json</code> exist so that one codebase can run with different configs. Serve two customers from one checkout: map an environment per tenant, generate each tenant’s file, and let the web server choose the environment by domain.
+    +code("composer.json · excerpt")
+      :esc
+        {
+          "extra": {
+            "f4": {
+              "environments": {
+                "acme": { "config": "config/acme.php" },
+                "globex": { "config": "config/globex.php" },
+                "production": { "config": "config/production.php" },
+                "local": { "config": "config/local.php" },
+                "default": { "config": "config/default.php" }
+              }
+            }
+          }
+        }
+    p Read the tenant’s database name in <code>production.php</code> with <code>\#[FromEnvironmentVariable(name: 'F4_DB_NAME')]</code>, then generate one file per tenant, each with its own variables set:
+    +code("On the server, in the deployed checkout")
+      :esc
+        F4_DB_NAME=acme composer run create-config -- production > config/acme.php
+        F4_DB_NAME=globex composer run create-config -- production > config/globex.php
+    +code("nginx · excerpt")
+      :esc
+        map $host $f4_environment {
+            acme.example.com    acme;
+            globex.example.com  globex;
+        }
+
+        server {
+            server_name acme.example.com globex.example.com;
+            root /srv/app/public;
+
+            location / {
+                try_files $uri /index.php$is_args$args;
+            }
+
+            location = /index.php {
+                include fastcgi.conf;
+                fastcgi_param F4_ENVIRONMENT $f4_environment;
+                fastcgi_pass unix:/run/php/php-fpm.sock;
+            }
+        }
+    p <code>fastcgi_param</code> puts <code>F4_ENVIRONMENT</code> into <code>$_SERVER</code> for each request, so PHP-FPM’s <code>clear_env</code> setting doesn’t matter. The starter looks the name up in <code>composer.json</code> and loads that tenant’s file. Each request loads exactly one <code>F4\Config</code> class, so one tenant’s constants never reach another’s requests. Tenants still share the code, the templates and the PHP-FPM pool. Give each tenant its own pool and system user if they need stronger isolation.
+    p For a request with <code>F4_ENVIRONMENT=acme</code>, the starter tries <code>acme</code>, then <code>default</code>. It skips <code>local</code> once the variable is set. So if <code>acme.php</code> is missing, that tenant gets <code>default.php</code>, and the starter’s <code>default.php</code> turns on <code>DEBUG_MODE</code>. Generate every tenant’s file before pointing its domain at the server, or make <code>default.php</code> safe to serve.
+  +section("sources")
+    p The generator applies these when it writes the file. At runtime every value is a constant.
+    table.recipe-reference(aria-labelledby="config-source-reference-title")
+      thead
+        tr
+          th(scope="col") Source
+          th(scope="col") Values
+          th(scope="col") When missing
+      tbody
+        tr
+          th(scope="row") Literal in the template
+          td Any constant expression.
+          td Not applicable.
+        tr
+          th(scope="row") <code>\#[FromEnvironmentVariable(name: 'X')]</code>
+          td Numbers, <code>true</code>, <code>false</code> and <code>null</code> are typed. <code>[a, b]</code> becomes a list and a JSON object becomes an array. Anything else is a string.
+          td An unset variable gives <code>null</code>.
+        tr
+          th(scope="row") <code>\#[FromIniFile(name: 'X', file: '.env')]</code>
+          td Typed INI values, lists with <code>X[]</code>, maps with <code>X[key]</code>, and <code>${VAR}</code> references.
+          td A missing key gives <code>null</code>. A missing file stops the generator.
+        tr
+          th(scope="row") <code>\#[FromIniFile(name: 'X')]</code>
+          td The same, read from <code>settings.ini</code>.
+          td A missing key or file gives <code>null</code>, with a PHP warning for the file.
+        tr
+          th(scope="row") <code>\#[SensitiveParameter]</code>
+          td Hides the value in the debugger. The generator blanks a literal value unless you pass <code>--keep-sensitive-data</code>. Values from a source are always written.
+          td Not applicable.
+
+block references
+  li
+    a(href="https://github.com/f4php/f4#configuring-your-project") F4 starter configuration guide
+  li
+    a(href="https://github.com/f4php/f4/blob/main/public/index.php") Environment loading in the starter
+  li
+    a(href="https://github.com/f4php/framework/tree/main/src/F4/Config") Config source attributes
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Loader.php") Config generator in Loader
+  li
+    a(href="https://www.php.net/manual/en/function.parse-ini-file.php") PHP manual: parse_ini_file()
+  li
+    a(href="https://nginx.org/en/docs/http/ngx_http_map_module.html") nginx map module

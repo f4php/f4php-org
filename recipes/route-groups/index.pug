@@ -1,0 +1,247 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Mount two routes under one prefix"},
+      {"id": "advanced", "level": "Advanced", "title": "Add a route with its own parameters"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Give staff routes their own group"},
+      {"id": "extreme", "level": "Extreme", "title": "Share access checks and headers across a workspace module"},
+    ]
+
+block prerequisites
+  | Register these groups inside a <a href="../modules/#basic">module constructor</a>. Add the imports at the top of that module file.
+
+block content
+  +section("basic")
+    p Use <code>RouteGroup::fromRoutes()</code> to collect the routes and <code>setPathPrefix()</code> to mount them. Each declaration supplies the part of its path that follows the prefix.
+    +code("ProjectsModule.php · imports and registration")
+      :esc
+        use F4\Core\{Route, RouteGroup};
+
+        $projects = RouteGroup::fromRoutes(
+            Route::get('/', fn(): array => ['title' => 'Projects'])
+                ->setTemplate('projects/index.pug'),
+            Route::get('/settings.json', fn(): array => ['pageSize' => 20]),
+        )->setPathPrefix('/projects');
+
+        $f4->addRouteGroup($projects);
+    p This registers <code>GET /projects/</code> and <code>GET /projects/settings.json</code>. The HTML route uses the <a href="../modules/#basic">Projects template</a>, while the JSON suffix <a href="../response-formats/">selects the response format</a>.
+  +section("advanced")
+    p Add a detail route to the group with <code>addRoute()</code>. The parameter is typed on that route, and the handler receives it by name after the prefix is matched.
+    +code("ProjectsModule.php · add to the Basic group")
+      :esc
+        use F4\Core\Exception\HttpException;
+
+        $projects->addRoute(
+            Route::get('/{projectUUID:uuid4}.json', function (string $projectUUID): array {
+                return Projects::fetch(['projectUUID', 'code'])
+                    ->matching(['projectUUID' => $projectUUID, 'isPublic' => true])
+                    ->asRow()
+                    ?? throw new HttpException('Project not found', 404);
+            }),
+        );
+    p The full path is <code>/projects/{projectUUID}.json</code>. This example uses version 4 IDs. See <a href="../url-validation/#filter-reference">UUID path filters</a> for other versions. Use the <a href="../relations/">Projects entity</a> and the <a href="../../examples/projects.sql" download>example schema</a> for this query.
+  +section("sophisticated")
+    p Keep the public group and add a separate group under <code>/projects/manage</code>. Attach a common permission check to the staff group, then keep each route’s handler focused on the work it does.
+    +code("ProjectsModule.php · imports and group registration")
+      :esc
+        use F4\Core\{ResponseInterface, Route, RouteGroup};
+        use F4\Core\Exception\HttpException;
+
+        $management = RouteGroup::fromRoutes(
+            Route::get('/settings.json', fn(): array => ['pageSize' => 20]),
+            Route::get('/drafts.json', fn(): array => Projects::fetch(['projectUUID', 'code'])
+                ->matching(['isPublic' => false])
+                ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                ->limitedTo(20)
+                ->asTable()
+            ),
+        )
+            ->setPathPrefix('/projects/manage')
+            ->before(function () use ($f4): void {
+                if ($f4->getSessionManager()->get('canManageProjects') !== true) {
+                    throw new HttpException('Forbidden', 403);
+                }
+            })
+            ->after(fn(ResponseInterface $response): ResponseInterface =>
+                $response->withHeader('Cache-Control', 'private, no-store')
+            );
+
+        $f4->addRouteGroup($management);
+    p This example assumes the sign-in flow grants <code>canManageProjects</code> to staff allowed to see all drafts. Keep the final paths distinct. F4 checks ungrouped routes first, then explicit groups in registration order. Each group uses its first matching route.
+  +section("extreme")
+    p This module mounts sibling groups under <code>/workspace/projects</code> and <code>/workspace/settings</code>. Both require an account and mark responses private. The projects group additionally requires read access, and its plain-text route adds an export check and writes a raw response body.
+    p Register <code>App\Projects\WorkspaceModule::class</code> in <a href="../modules/#basic"><code>Config::MODULES</code></a>. Use the <a href="../relations/">Projects entity</a> and <a href="../../examples/projects.sql" download>example schema</a>. An existing sign-in flow should set <code>accountUUID</code> and the booleans <code>canReadProjects</code> and <code>canExportProjects</code> in the server-side session.
+    p Register <code>.txt</code> as an extra response format in the active configuration. The passthrough emitter sends the stream and headers that the route prepares.
+    +code("Active F4\\Config class · response emitters")
+      :esc
+        public const array RESPONSE_EMITTERS = parent::RESPONSE_EMITTERS + [
+            'text/plain' => [
+                'extensions' => ['.txt'],
+                'class' => \F4\Core\ResponseEmitter\Passthrough::class,
+            ],
+        ];
+    +code("src/App/Projects/WorkspaceModule.php")
+      :esc
+        <?php
+
+        namespace App\Projects;
+
+        use F4\Core\{CoreApiInterface, RequestInterface, ResponseInterface, Route, RouteGroup};
+        use F4\ModuleInterface;
+
+        final class WorkspaceModule implements ModuleInterface
+        {
+            public function __construct(CoreApiInterface &$f4)
+            {
+                $loadProject = function (string $projectUUID) use ($f4): array {
+                    return Projects::fetch(['projectUUID', 'code'])
+                        ->matching([
+                            'projectUUID' => $projectUUID,
+                            'accountUUID' => $f4->getRequest()->getAttribute('workspaceAccount'),
+                        ])
+                        ->asRow()
+                        ?? throw new WorkspaceProjectMissing();
+                };
+
+                $html = Route::get('/{projectUUID:uuid4}.html', $loadProject)
+                    ->setTemplate('workspace/project.pug', 'text/html');
+                $json = Route::get('/{projectUUID:uuid4}.json', $loadProject);
+                $text = Route::get('/{projectUUID:uuid4}.txt', $loadProject)
+                    ->before(function () use ($f4): void {
+                        if ($f4->getSessionManager()->get('canExportProjects') !== true) {
+                            throw new WorkspaceForbidden();
+                        }
+                    })
+                    ->after(fn(ResponseInterface $response): ResponseInterface =>
+                        $this->asPlainText($response, $response->getData()['code'])
+                    );
+
+                foreach ([$html, $json, $text] as $route) {
+                    $route->on(WorkspaceProjectMissing::class, fn(
+                        WorkspaceProjectMissing $exception,
+                        RequestInterface $request,
+                        ResponseInterface $response,
+                    ): ResponseInterface => $this->error($response, 404, 'Project not found.'));
+                }
+
+                $this->addWorkspaceGroup(
+                    $f4,
+                    RouteGroup::fromRoutes($html, $json, $text)->setPathPrefix('/workspace/projects'),
+                    section: 'projects',
+                    permission: 'canReadProjects',
+                );
+                $this->addWorkspaceGroup(
+                    $f4,
+                    RouteGroup::fromRoutes(
+                        Route::get('/session.json', fn(): array => ['signedIn' => true]),
+                    )->setPathPrefix('/workspace/settings'),
+                    section: 'settings',
+                );
+            }
+
+            private function addWorkspaceGroup(
+                CoreApiInterface $f4,
+                RouteGroup $group,
+                string $section,
+                ?string $permission = null,
+            ): void {
+                $group
+                    ->before(function (RequestInterface $request) use ($f4, $permission): RequestInterface {
+                        $request = $this->withAccount($request, $f4);
+                        if ($permission !== null && $f4->getSessionManager()->get($permission) !== true) {
+                            throw new WorkspaceForbidden();
+                        }
+                        return $request;
+                    })
+                    ->after(fn(ResponseInterface $response): ResponseInterface =>
+                        $this->privateResponse($response->withHeader('X-Workspace-Section', $section))
+                    )
+                    ->on(WorkspaceSignInRequired::class, fn(
+                        WorkspaceSignInRequired $exception,
+                        RequestInterface $request,
+                        ResponseInterface $response,
+                    ): ResponseInterface => $this->error($response, 401, 'Sign in to continue.'))
+                    ->on(WorkspaceForbidden::class, fn(
+                        WorkspaceForbidden $exception,
+                        RequestInterface $request,
+                        ResponseInterface $response,
+                    ): ResponseInterface => $this->error($response, 403, 'Access denied.'));
+
+                $f4->addRouteGroup($group);
+            }
+
+            private function withAccount(RequestInterface $request, CoreApiInterface $f4): RequestInterface
+            {
+                $account = $f4->getSessionManager()->get('accountUUID');
+                if (!is_string($account) || $account === '') {
+                    throw new WorkspaceSignInRequired();
+                }
+                return $request->withAttribute('workspaceAccount', $account);
+            }
+
+            private function privateResponse(ResponseInterface $response): ResponseInterface
+            {
+                return $response->withHeader('Cache-Control', 'private, no-store');
+            }
+
+            private function error(ResponseInterface $response, int $status, string $message): ResponseInterface
+            {
+                $response = $this->privateResponse($response->withStatus($status)->setData(['error' => $message]));
+
+                return match ($response->getResponseFormat()) {
+                    'text/html' => $response->setTemplate('workspace/project.pug', 'text/html'),
+                    'text/plain' => $this->asPlainText($response, $message),
+                    default => $response,
+                };
+            }
+
+            private function asPlainText(ResponseInterface $response, string $text): ResponseInterface
+            {
+                $response->getBody()->write($text . "\n");
+                return $response->withHeader('Content-Type', 'text/plain; charset=utf-8');
+            }
+        }
+
+        final class WorkspaceSignInRequired extends \RuntimeException {}
+        final class WorkspaceForbidden extends \RuntimeException {}
+        final class WorkspaceProjectMissing extends \RuntimeException {}
+    +code("templates/workspace/project.pug")
+      :esc
+        h1 Workspace
+        if isset($response['data']['error'])
+          p= $response['data']['error']
+        else
+          p= $response['data']['code']
+    p For a successful text request, <code>withAccount()</code> runs first, the projects group checks read access, and the text route checks export access. After the handler, the route writes the text body, the group adds its section header, and the module adds its private <code>Cache-Control</code> header.
+    p The route handles a missing project with 404, while the group handles sign-in and permission errors with 401 and 403. An exception exits the normal response path, so the error helper sets the <code>Cache-Control</code> header itself. The project lookup filters by the session account in every format.
+    p The module composes its shared rules into each group’s single <code>before()</code> and <code>after()</code> callback. <code>$f4-&gt;before()</code> and <code>$f4-&gt;after()</code> register app-wide callbacks. See <a href="../before-middleware/#execution-order">middleware order</a> for the scope of each step.
+    table.recipe-reference(aria-label="Workspace route formats")
+      thead
+        tr
+          th(scope="col") Request
+          th(scope="col") Response
+      tbody
+        tr
+          th(scope="row") <code>/workspace/projects/{uuid}.html</code>
+          td Rendered Pug page. With HTML as the default format, the bare path and <code>.htm</code> also match.
+        tr
+          th(scope="row") <code>/workspace/projects/{uuid}.json</code>
+          td Project data or a JSON error.
+        tr
+          th(scope="row") <code>/workspace/projects/{uuid}.txt</code>
+          td The project code or a plain-text error. Success requires export permission.
+        tr
+          th(scope="row") <code>/workspace/settings/session.json</code>
+          td Signed-in status from the second group.
+
+block references
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/RouteGroup.php") RouteGroup implementation
+  li
+    a(href="../before-middleware/") Before middleware
+  li
+    a(href="../after-middleware/") After middleware
+  li
+    a(href="../exception-handlers/") Exception handlers

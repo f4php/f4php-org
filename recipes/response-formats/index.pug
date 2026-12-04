@@ -1,0 +1,65 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Serve HTML and JSON from one route"},
+      {"id": "advanced", "level": "Advanced", "title": "Limit a route to one format"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Allow a specific set of formats"},
+    ]
+
+block prerequisites
+  | Register the routes from the level you choose in the <a href="../modules/#basic">module constructor</a>. These examples use the <a href="../relations/">Projects entity</a>, the <a href="../../examples/projects.sql" download>example schema</a>, and the <a href="../routes/#basic">project-list template</a>.
+
+block content
+  +section("basic")
+    p F4 looks up the request URL’s suffix in <code>Config::RESPONSE_EMITTERS</code> before matching the route. The built-in mappings use <code>.html</code> and <code>.htm</code> for HTML and <code>.json</code> for JSON. With no recognized format suffix, F4 selects <code>Config::DEFAULT_RESPONSE_FORMAT</code>, which is <code>text/html</code> by default.
+    p With the default relaxed matching, a route declared without a suffix can match each selected format. For example, <code>/projects</code>, <code>/projects.html</code>, and <code>/projects.htm</code> render the Pug template. <code>/projects.json</code> serializes the handler’s return value as JSON.
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use F4\Core\Route;
+
+        $listProjects = fn(): array => Projects::fetch(['projectUUID', 'code'])
+            ->matching(['isPublic' => true])
+            ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+            ->limitedTo(20)
+            ->asTable();
+
+        $route = Route::get('/projects', $listProjects)
+            ->setTemplate('projects/index.pug', 'text/html');
+    p Select the fields the endpoint can expose. The JSON emitter sees the returned data directly, including fields the HTML template leaves out.
+  +section("advanced")
+    p A suffix on the route declaration restricts matching to that suffix’s media type. Reuse <code>$listProjects</code> and replace the suffixless route from Basic with these declarations.
+    +code("ProjectsModule.php · replace the Basic route")
+      :esc
+        $jsonRoute = Route::get('/projects.json', $listProjects);
+
+        $printRoute = Route::get('/projects/print.html', $listProjects)
+            ->setTemplate('projects/index.pug', 'text/html');
+    p With HTML as the default, <code>/projects.json</code> matches the JSON route, while <code>/projects</code> and <code>/projects.html</code> leave it unmatched. The print route matches <code>/projects/print</code>, <code>/projects/print.html</code>, and <code>/projects/print.htm</code> because all three select HTML. Use an explicit <code>.json</code> link when a client needs JSON.
+  +section("sophisticated")
+    p Register one format-specific declaration per allowed media type, with the same base path and handler. This is useful when your app has more emitters and only some of them should serve an endpoint.
+    +code("ProjectsModule.php · allow HTML and JSON for the same path")
+      :esc
+        $htmlRoute = Route::get('/projects.html', $listProjects)
+            ->setTemplate('projects/index.pug', 'text/html');
+        $jsonRoute = Route::get('/projects.json', $listProjects);
+    p Use these declarations in place of the suffixless <code>/projects</code> route. If the app also configures a CSV emitter, <code>/projects.csv</code> will match neither declaration. A suffixless <code>/projects</code> request selects whichever of these routes matches the configured default format.
+    p To make routes declared without a suffix serve only the default format across the whole app, turn on strict matching in the active <a href="../configuration/">configuration</a>. Then declare a separate route for each other format an endpoint should serve.
+    +code("Active F4\\Config class · optional app-wide setting")
+      :esc
+        public const bool STRICT_RESPONSE_FORMAT_MATCHING = true;
+
+block references
+  li
+    a(href="../response-metadata/") Pass HTML metadata and JSON headers
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/AbstractConfig.php") Emitter mappings and matching defaults
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Route.php") Route format matching
+  li
+    a(href="../after-middleware/#sophisticated") Handle unmatched requests with a 404 response
+  li
+    a(href="../vue/#sophisticated") Use a JSON route from Vue
+  li
+    a(href="../localization/#sophisticated") Combine locale and response format suffixes

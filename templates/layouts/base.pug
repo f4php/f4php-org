@@ -1,0 +1,39 @@
+//- Every page. Locals from vite.config.js: root (relative path to the site root), recipes, recipe.
+//- A page sets title and description in its vars block, and fills main.
+include ../mixins.pug
+block vars
+- var home = root || './'
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    meta(name="theme-color" content="#f8f6f1")
+    title= title
+    meta(name="description" content=description)
+    link(rel="icon" href=`${root}assets/favicon.png` type="image/png")
+    link(rel="stylesheet" href=`${root}assets/site.css`)
+    script(type="module" src=`${root}assets/site.js`)
+  body
+    a.skip-link(href="#main") Skip to content
+    header.site-header
+      .wrap.header-inner
+        a.brand(href=home)
+          img(src=`${root}assets/logo.svg` alt="f4php home" width="50" height="65")
+        nav.top-nav(aria-label="Main navigation")
+          a(href=home aria-current=current === 'overview' && 'page') Overview
+          a(href=`${root}#recipes` class=current === 'recipes' && 'is-active') Recipes
+          a(href=`${root}#packages`) Packages
+          if current === 'compare'
+            a(href="./" aria-current="page") Compare
+          else
+            a(href=`${root}compare/`) Compare
+        a.source-link(href="https://github.com/f4php/f4") GitHub
+    block main
+    footer.site-footer
+      .wrap.footer-inner
+        span f4php
+        nav(aria-label="Footer")
+          a(href=`${root}#recipes`) Recipe index
+          a(href="https://github.com/f4php/f4php-org") Site source
+    span.visually-hidden(role="status" data-copy-status)

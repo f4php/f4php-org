@@ -1,0 +1,149 @@
+[
+  {
+    "slug": "configuration",
+    "title": "Define app-wide configuration",
+    "package": "F4 Framework",
+    "description": "Define immutable app settings as PHP class constants and choose an environment at startup.",
+    "keywords": "config configuration immutable read-only constants abstractconfig environment composer loader bootstrap deploy F4_ENVIRONMENT"
+  },
+  {
+    "slug": "deployment",
+    "title": "Deploy with a generated configuration",
+    "package": "F4 Framework",
+    "description": "Burn deployment values into an installation’s <code>local.php</code> from a committed production config, and give each tenant its own config on one codebase.",
+    "keywords": "deploy deployment production local.php default.php environment variables env .env dotenv ini settings.ini parse_ini_file create-config generator FromEnvironmentVariable FromIniFile SensitiveParameter secrets multitenant tenant domain nginx F4_ENVIRONMENT"
+  },
+  {
+    "slug": "modules",
+    "title": "Register an application module",
+    "package": "F4 Framework",
+    "description": "Register routes and middleware in a module’s constructor using the shared core API that F4 passes by reference.",
+    "keywords": "module modules core API CoreApiInterface F4 $f4 constructor reference wiring register boot route group path prefix request middleware application"
+  },
+  {
+    "slug": "routes",
+    "title": "Declare a route in one place",
+    "package": "F4 Framework",
+    "description": "Keep a route’s input validation, database query, access check, headers, and template in one declaration.",
+    "keywords": "router routing HTTP GET validation attributes middleware handler response Pug template authorization endpoint extreme"
+  },
+  {
+    "slug": "url-validation",
+    "title": "Validate URL path parameters",
+    "package": "F4 Framework",
+    "description": "Use named path filters to match the shape of an incoming URL and pass typed values to the handler.",
+    "keywords": "URL path parameters route filters typed placeholders regex regexp int float bool string any UUID uuid1 uuid2 uuid3 uuid4 uuid5 uuid6 uuid7 uuid8"
+  },
+  {
+    "slug": "attribute-validation",
+    "title": "Validate input with PHP attributes",
+    "package": "F4 Framework",
+    "description": "Cast, normalize, or reject route inputs with attributes declared on the handler’s parameters.",
+    "keywords": "input validation attributes query JSON body parameter filters CastInt CastBool Filter ArrayKeys ArrayOf Custom IsUuid extreme"
+  },
+  {
+    "slug": "response-formats",
+    "title": "Choose a route’s response format",
+    "package": "F4 Framework",
+    "description": "Serve HTML or JSON by URL suffix and control which response formats can match a route.",
+    "keywords": "emitter response formats HTML JSON format suffix extension Content-Type media type Accept allowlist strict matching default format"
+  },
+  {
+    "slug": "response-metadata",
+    "title": "Pass HTML metadata and JSON headers",
+    "package": "F4 Framework",
+    "description": "Give Pug templates page metadata and add custom HTTP headers to JSON responses.",
+    "keywords": "response metadata meta HTML Pug title description JSON HTTP custom headers setMetaData withHeader getResponseFormat after middleware"
+  },
+  {
+    "slug": "route-groups",
+    "title": "Group related routes",
+    "package": "F4 Framework",
+    "description": "Give related routes a common URL prefix and attach behavior once for the whole group.",
+    "keywords": "route group routegroup path prefix namespace uuid path parameters shared feature module public admin HTML JSON extreme"
+  },
+  {
+    "slug": "before-middleware",
+    "title": "Run before() middleware",
+    "package": "F4 Framework",
+    "description": "Check access or prepare a request before the route handler runs. Attach the check to a route, a group, or the whole app.",
+    "keywords": "before middleware request order authentication authorization access guards route group module pre-handler revalidation short circuit"
+  },
+  {
+    "slug": "after-middleware",
+    "title": "Run after() middleware",
+    "package": "F4 Framework",
+    "description": "Shape a response after a route runs. Set headers, add template metadata, or apply an app-wide fallback.",
+    "keywords": "after middleware response order HTTP headers response metadata cache-control private no-store route group module 404"
+  },
+  {
+    "slug": "exception-handlers",
+    "title": "Handle exceptions with on()",
+    "package": "F4 Framework",
+    "description": "Turn exceptions raised during routing into responses at the route, group, or app level.",
+    "keywords": "exception exceptions handler on() error handling propagation order instanceof recovery 404 503 redirect route group module"
+  },
+  {
+    "slug": "debugger",
+    "title": "Inspect a request with the debugger",
+    "package": "F4 Framework",
+    "description": "Open F4’s built-in debugger to inspect a response, log application values, and trace the SQL and timing of a request.",
+    "keywords": "debug debugger debug mode DEBUG_MODE DEBUG_DB_QUERIES +debug log SQL queries profiler request response screenshots"
+  },
+  {
+    "slug": "pagination",
+    "title": "Filter and paginate a list",
+    "package": "f4php/db",
+    "description": "Add optional filters to a project list, share them with a total count, and use a cursor for a high-volume feed.",
+    "keywords": "search where offset page limit pagination cursor keyset ILIKE conditions count order by projects"
+  },
+  {
+    "slug": "compose-queries",
+    "title": "Compose SQL queries",
+    "package": "f4php/db",
+    "description": "Build queries with PHP methods that follow SQL clause order, and pass one query into another as a subquery.",
+    "keywords": "SQL query builder bind placeholders where subquery CTE lateral PostgreSQL join correlated select"
+  },
+  {
+    "slug": "relations",
+    "title": "Define and load relations",
+    "package": "Relentity",
+    "description": "Declare table relationships once, load them only where you need them, and pick which related fields each page gets.",
+    "keywords": "entity relentity ORM relations relationship eager loading on-demand joins associations one many lateral extreme"
+  },
+  {
+    "slug": "add-data",
+    "title": "Add rows with Relentity",
+    "package": "Relentity",
+    "description": "Insert one row or a batch, and decide how repeated imports handle existing keys.",
+    "keywords": "relentity entity add insert rows create write batch bulk upsert changeIfExists ignoreIfExists ON CONFLICT returning DB"
+  },
+  {
+    "slug": "change-data",
+    "title": "Change rows with Relentity",
+    "package": "Relentity",
+    "description": "Update a scoped row, guard a state change, or change a selected set of rows.",
+    "keywords": "relentity entity change update edit write matching where affected rows scoped account state bulk returning DB"
+  },
+  {
+    "slug": "conceal-columns",
+    "title": "Conceal sensitive columns",
+    "package": "Relentity",
+    "description": "Hide sensitive columns by default, keep them hidden in related records, and return fewer fields in a public response.",
+    "keywords": "conceal hiding sensitive columns password hash privacy DTO nested JSON projection DEFAULT_CONCEALING"
+  },
+  {
+    "slug": "localization",
+    "title": "Localize a page with Fluent",
+    "package": "F4 Framework",
+    "description": "Translate a Pug page with locale-specific Fluent messages, then add plural forms and a language switcher.",
+    "keywords": "localization localisation internationalization i18n locale language Fluent FTL translation pluralization Accept-Language language switcher suffix"
+  },
+  {
+    "slug": "vue",
+    "title": "Add Vue to a PHP page",
+    "package": "Vite + Vue",
+    "description": "Keep the project list in server-rendered HTML and mount Vue only where the page needs interactive behavior.",
+    "keywords": "Vue Vite JavaScript Pug template component custom web element SSR progressive enhancement API JSON"
+  }
+]

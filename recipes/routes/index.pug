@@ -1,0 +1,120 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Render a page"},
+      {"id": "advanced", "level": "Advanced", "title": "Validate input next to the handler"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Apply access and response rules"},
+      {"id": "extreme", "level": "Extreme", "title": "Give each response format its own declaration"},
+    ]
+
+block prerequisites
+  | Start with the <a href="../modules/#basic">Projects module</a>. Put imports at the top of the module file. Register the route from the level you choose in its constructor. <code>Projects</code> is the entity from <a href="../relations/">Define and load relations</a>. <a href="../../examples/projects.sql" download>Example schema and data</a>.
+
+block content
+  +section("basic")
+    p Start with a GET route that loads the rows and chooses a template. The array returned by the handler is available in Pug as <code>$response['data']</code>.
+    +code("ProjectsModule.php")
+      :esc
+        use F4\Core\Route;
+
+        $route = Route::get('/projects', fn(): array => Projects::fetch()
+            ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+            ->limitedTo(20)
+            ->asTable()
+        )->setTemplate('projects/index.pug');
+    +code("templates/projects/index.pug")
+      :esc
+        h1 Projects
+        ul
+          each $project in $response['data']
+            li= $project['code']
+  +section("advanced")
+    p Let the caller choose a page size. The attributes cast <code>?limit=…</code> to an integer and clamp it to 1–100. The handler uses 20 when the parameter is absent. Use <a href="../configuration/#basic"><code>Config::PROJECTS_PAGE_SIZE</code></a> if this default is shared across the app.
+    +code("ProjectsModule.php")
+      :esc
+        use F4\Core\Route;
+        use F4\Core\Validator\{CastInt, Max, Min};
+
+        $route = Route::get('/projects', function (
+            #[CastInt, Min(1), Max(100)] int $limit = 20,
+        ): array {
+            return Projects::fetch()
+                ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                ->limitedTo($limit)
+                ->asTable();
+        })->setTemplate('projects/index.pug');
+    p Add <a href="../pagination/">filters and pagination</a> when readers need to work through the whole list.
+  +section("sophisticated")
+    p Keep an application-provided authorization check in <code>before()</code>. Use <code>after()</code> to mark this authenticated response as private and prevent it from being stored.
+    +code("ProjectsModule.php")
+      :esc
+        use F4\Core\Exception\HttpException;
+        use F4\Core\ResponseInterface;
+        use F4\Core\Route;
+        use F4\Core\Validator\{CastInt, Max, Min};
+
+        $route = Route::get('/projects', function (
+            #[CastInt, Min(1), Max(100)] int $limit = 20,
+        ) use ($account): array {
+            return Projects::fetch()
+                ->matching(['accountUUID' => $account->id()])
+                ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                ->limitedTo($limit)
+                ->asTable();
+        })
+            ->before(function () use ($account): void {
+                if (!$account->canReadProjects()) {
+                    throw new HttpException('Forbidden', 403);
+                }
+            })
+            ->after(fn(ResponseInterface $response): ResponseInterface =>
+                $response->withHeader('Cache-Control', 'private, no-store')
+            )
+            ->setTemplate('projects/index.pug');
+    p Here <code>$account</code> is the current account supplied by the app. Keep row-level scoping in the query when access is limited to one account.
+    p Validation attributes run before the route’s <code>before()</code>. If you add an attribute that rejects input, such as <code>IsInt</code>, a caller without access gets a validation error instead of a 403. To check access first, put the check on a <a href="../route-groups/#sophisticated">route group</a>, whose <code>before()</code> runs before validation.
+  +section("extreme")
+    p The workspace exposes the same project lookup over HTML, JSON, and plain text. Give each format its own declaration so the HTML route can choose a template and the text route can require export permission and write its response body. All three register the same route-level <code>on()</code> handler for a missing project.
+    +code("WorkspaceModule.php · route declarations")
+      :esc
+        $html = Route::get('/{projectUUID:uuid4}.html', $loadProject)
+            ->setTemplate('workspace/project.pug', 'text/html');
+        $json = Route::get('/{projectUUID:uuid4}.json', $loadProject);
+        $text = Route::get('/{projectUUID:uuid4}.txt', $loadProject)
+            ->before(function () use ($f4): void {
+                if ($f4->getSessionManager()->get('canExportProjects') !== true) {
+                    throw new WorkspaceForbidden();
+                }
+            })
+            ->after(fn(ResponseInterface $response): ResponseInterface =>
+                $this->asPlainText($response, $response->getData()['code'])
+            );
+
+        foreach ([$html, $json, $text] as $route) {
+            $route->on(WorkspaceProjectMissing::class, fn(
+                WorkspaceProjectMissing $exception,
+                RequestInterface $request,
+                ResponseInterface $response,
+            ): ResponseInterface => $this->error($response, 404, 'Project not found.'));
+        }
+    p The complete <a href="../route-groups/#extreme">workspace module</a> adds the prefix, its shared module and group middleware, the remaining exception handlers, and the <code>.txt</code> emitter registration. Use its <code>$loadProject</code> callback to scope the lookup to the signed-in account.
+
+block references
+  li
+    a(href="../response-metadata/") Pass HTML metadata and JSON headers
+  li
+    a(href="https://github.com/f4php/f4/tree/main/templates/tutorial") Routing and templates in the F4 tutorial
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Route.php") Route implementation
+  li
+    a(href="../response-formats/") Choose a route’s response format
+  li
+    a(href="../route-groups/") Route groups
+  li
+    a(href="../before-middleware/") Before middleware
+  li
+    a(href="../after-middleware/") After middleware
+  li
+    a(href="../exception-handlers/") Exception handlers

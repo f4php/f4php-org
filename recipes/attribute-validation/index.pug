@@ -1,0 +1,336 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Convert a query parameter and keep it in range"},
+      {"id": "advanced", "level": "Advanced", "title": "Filter keys in a structured input"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Reject malformed input with a 400 response"},
+      {"id": "extreme", "level": "Extreme", "title": "Validate an estimate with nested rules and native types"},
+      {"id": "filter-reference", "toc": "Filter reference", "title": "Attribute filter reference", "nav": true, "headingId": "attribute-filter-reference-title"},
+    ]
+
+block prerequisites
+  | Register the routes from the level you choose in the <a href="../modules/#basic">module constructor</a>. Use the <a href="../relations/">Projects entity</a> and <a href="../../examples/projects.sql" download>example schema and data</a>.
+
+block content
+  +section("basic")
+    p Place filters next to the named handler argument. F4 merges parsed body, query, and path parameters in that order, so a path capture wins when names overlap. Attributes run in declaration order before route-level <code>before()</code> and the handler.
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use F4\Core\Route;
+        use F4\Core\Validator\{CastInt, Min};
+
+        $route = Route::get('/projects.json', function (
+            #[CastInt, Min(0)] int $offset = 0,
+        ): array {
+            return Projects::fetch(['projectUUID', 'code'])
+                ->matching(['isPublic' => true])
+                ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                ->limitedTo(20, $offset)
+                ->asTable();
+        });
+    p <code>?offset=20</code> skips 20 rows. Missing input uses the PHP default, and a negative offset clamps to zero. Bad values are corrected, not rejected. The Sophisticated example rejects malformed or out-of-range values.
+    p A <code>string</code> parameter without attributes is sanitized automatically with <code>FILTER_SANITIZE_FULL_SPECIAL_CHARS</code>, so <code>Smith &amp; Co</code> arrives as <code>Smith &amp;amp; Co</code>. Add <code>\#[UnsafeString]</code> to receive the raw text, for example before you store it in the database.
+  +section("advanced")
+    p Use <code>ArrayKeys</code> to declare the keys the handler reads and the filters for each one. An array of filter objects runs in order on that key. Here the size is clamped, and a missing or invalid size uses 20.
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use F4\Core\Route;
+        use F4\Core\Validator\{ArrayKeys, DefaultValue, Filter, Max, Min};
+
+        $route = Route::get('/projects/search.json', function (
+            #[ArrayKeys([
+                'enabled' => new Filter(FILTER_VALIDATE_BOOLEAN),
+                'limit' => [
+                    new Filter(FILTER_VALIDATE_INT),
+                    new DefaultValue(20),
+                    new Min(1),
+                    new Max(100),
+                ],
+            ])]
+            array $filter = [],
+        ): array {
+            $conditions = ['isPublic' => true];
+            if ($filter['enabled'] !== null) {
+                $conditions['enabled'] = $filter['enabled'];
+            }
+
+            return Projects::fetch(['projectUUID', 'code'])
+                ->matching($conditions)
+                ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                ->limitedTo($filter['limit'])
+                ->asTable();
+        });
+    p Try <code>?filter[enabled]=false&amp;filter[limit]=10</code>. The explicit <code>false</code> remains part of the filter. With a POST route and <code>Content-Type: application/json</code>, the same attribute can read <code>{"filter":{"enabled":false,"limit":10}}</code> from the parsed body.
+  +section("sophisticated")
+    p Validate the incoming offset before it reaches the handler’s <code>int</code> type. <code>Filter</code> parses a valid integer and yields <code>null</code> for malformed input. <code>IsInt</code> rejects that result, then the comparison attributes reject offsets outside the supported range.
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use F4\Core\{RequestInterface, ResponseInterface, Route};
+        use F4\Core\Validator\{
+            Filter,
+            IsGreaterThanOrEqual,
+            IsInt,
+            IsLessThanOrEqual,
+            ValidationFailedException,
+        };
+
+        $route = Route::get('/projects.json', function (
+            #[Filter(FILTER_VALIDATE_INT), IsInt]
+            #[IsGreaterThanOrEqual(0), IsLessThanOrEqual(10000)]
+            int $offset = 0,
+        ): array {
+            return Projects::fetch(['projectUUID', 'code'])
+                ->matching(['isPublic' => true])
+                ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                ->limitedTo(20, $offset)
+                ->asTable();
+        })->on(ValidationFailedException::class, fn(
+            ValidationFailedException $exception,
+            RequestInterface $request,
+            ResponseInterface $response,
+        ): ResponseInterface => $response
+            ->withStatus(400)
+            ->setData(['error' => 'Offset must be an integer between 0 and 10000']),
+        );
+    p <code>?offset=20</code> passes. <code>?offset=oops</code>, <code>?offset=-1</code>, and <code>?offset=10001</code> return 400 using <a href="../exception-handlers/">on()</a>. The same route can still use zero when the offset is absent.
+  +section("extreme")
+    p An estimate preview accepts a reference as <code>int|string</code>, a mode as a backed enum, an optional date as <code>?DateTimeImmutable</code>, and a bounded list of line items. The custom filters turn JSON values into those types before the handler runs.
+    p Put the imports at the top of <code>ProjectsModule.php</code>. The UUID comes from the route path. Line rules check the list size first, then trim each label and check integer types and ranges. Each nested attribute runs in declaration order.
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use DateTimeImmutable;
+        use F4\Core\{RequestInterface, ResponseInterface, Route};
+        use F4\Core\Exception\HttpException;
+        use F4\Core\Validator\{
+            ArrayKeys,
+            ArrayOf,
+            Custom,
+            IsGreaterThanOrEqual,
+            IsLessThanOrEqual,
+            IsRegExpMatch,
+            IsOneOf,
+            Trim,
+            TruncateAt,
+            ValidationFailedException,
+        };
+
+        $route = Route::post('/projects/{projectUUID:uuid4}/estimates/preview.json', function (
+            string $projectUUID,
+            #[Custom([EstimateInput::class, 'reference'])]
+            int|string $reference,
+            #[Custom([EstimateInput::class, 'mode'])]
+            EstimateMode $mode,
+            #[Custom([EstimateInput::class, 'lineList'])]
+            #[ArrayOf(new ArrayKeys([
+                'label' => [
+                    new Custom([EstimateInput::class, 'text']),
+                    new Trim(),
+                    new IsRegExpMatch('/\S/u'),
+                    new TruncateAt(80),
+                ],
+                'minutes' => [
+                    new Custom([EstimateInput::class, 'integer']),
+                    new IsGreaterThanOrEqual(1),
+                    new IsLessThanOrEqual(6000),
+                ],
+                'hourlyRateCents' => [
+                    new Custom([EstimateInput::class, 'integer']),
+                    new IsGreaterThanOrEqual(0),
+                    new IsLessThanOrEqual(100000),
+                ],
+            ]))]
+            array $lines,
+            #[Custom([EstimateInput::class, 'text']), IsOneOf(['EUR', 'USD'])]
+            string $currency = 'EUR',
+            #[Custom([EstimateInput::class, 'integer'])]
+            #[IsGreaterThanOrEqual(0), IsLessThanOrEqual(5000)]
+            int $bufferBasisPoints = 0,
+            #[Custom([EstimateInput::class, 'date'])]
+            ?DateTimeImmutable $validUntil = null,
+        ): array {
+            if ($mode === EstimateMode::Review && $validUntil === null) {
+                throw new HttpException('A review estimate needs an expiry date.', 400);
+            }
+
+            $subtotalCents = 0;
+            foreach ($lines as $line) {
+                $subtotalCents += intdiv($line['minutes'] * $line['hourlyRateCents'] + 30, 60);
+            }
+            $bufferCents = intdiv($subtotalCents * $bufferBasisPoints + 5000, 10000);
+
+            return [
+                'projectUUID' => $projectUUID,
+                'reference' => $reference,
+                'mode' => $mode->value,
+                'currency' => $currency,
+                'validUntil' => $validUntil?->format('Y-m-d'),
+                'totalCents' => $subtotalCents + $bufferCents,
+            ];
+        })->on(ValidationFailedException::class, fn(
+            ValidationFailedException $exception,
+            RequestInterface $request,
+            ResponseInterface $response,
+        ): ResponseInterface => $response->withStatus(400)->setData([
+            'error' => 'Invalid estimate input.',
+            'field' => $exception->getContext()?->getPathAsString() ?? $exception->getArgumentName(),
+        ]));
+    p Put the enum and the filters in their own files in <code>App\Projects</code>. The filters preserve validation context, so a failed line rule can report a field such as <code>lines[0][minutes]</code>.
+    +code("src/App/Projects/EstimateMode.php")
+      :esc
+        <?php
+
+        namespace App\Projects;
+
+        enum EstimateMode: string
+        {
+            case Draft = 'draft';
+            case Review = 'review';
+        }
+    +code("src/App/Projects/EstimateInput.php")
+      :esc
+        <?php
+
+        namespace App\Projects;
+
+        use DateTimeImmutable;
+        use F4\Core\Validator\{ValidationContextInterface, ValidationFailedException};
+
+        final class EstimateInput
+        {
+            public static function reference(mixed $value, ValidationContextInterface $context): int|string
+            {
+                if (is_int($value) && $value > 0) {
+                    return $value;
+                }
+                if (is_string($value) && preg_match('/\A[A-Z][A-Z0-9-]{0,31}\z/', $value)) {
+                    return $value;
+                }
+                self::fail($context, 'Use a positive integer or an uppercase reference code.');
+            }
+
+            public static function mode(mixed $value, ValidationContextInterface $context): EstimateMode
+            {
+                $mode = is_string($value) ? EstimateMode::tryFrom($value) : null;
+                return $mode ?? self::fail($context, 'Use draft or review.');
+            }
+
+            public static function date(mixed $value, ValidationContextInterface $context): ?DateTimeImmutable
+            {
+                if ($value === null) {
+                    return null;
+                }
+
+                $date = is_string($value) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $value)
+                    ? DateTimeImmutable::createFromFormat('!Y-m-d', $value)
+                    : false;
+                if ($date === false || $date->format('Y-m-d') !== $value) {
+                    self::fail($context, 'Use a valid date in YYYY-MM-DD format.');
+                }
+                return $date;
+            }
+
+            public static function lineList(mixed $value, ValidationContextInterface $context): array
+            {
+                if (!is_array($value) || !array_is_list($value) || count($value) < 1 || count($value) > 100) {
+                    self::fail($context, 'Supply a list of 1 to 100 lines.');
+                }
+                return $value;
+            }
+
+            public static function integer(mixed $value, ValidationContextInterface $context): int
+            {
+                return is_int($value) ? $value : self::fail($context, 'Use a JSON integer.');
+            }
+
+            public static function text(mixed $value, ValidationContextInterface $context): string
+            {
+                return is_string($value) ? $value : self::fail($context, 'Use a string.');
+            }
+
+            private static function fail(ValidationContextInterface $context, string $message): never
+            {
+                throw (new ValidationFailedException($message))->withContext($context);
+            }
+        }
+    p POST to <code>/projects/20000000-0000-4000-8000-000000000001/estimates/preview.json</code> with <code>Content-Type: application/json</code>. This body returns <code>totalCents: 19800</code>. The reference can also be the JSON integer <code>42</code>. A string such as <code>"90"</code> for minutes returns 400, and review mode requires a valid expiry date.
+    +code("JSON request body")
+      :esc
+        {
+          "reference": "BUDGET-42",
+          "mode": "review",
+          "currency": "USD",
+          "bufferBasisPoints": 1000,
+          "validUntil": "2027-01-31",
+          "lines": [
+            {"label": "Design", "minutes": 90, "hourlyRateCents": 12000}
+          ]
+        }
+    p Use this pattern when a JSON contract needs strict types and nested validation. The handler enforces the rule that depends on both mode and date, and calculates in cents with integer rounding on 64-bit PHP.
+  +section("filter-reference")
+    p Import these attributes from <code>F4\Core\Validator</code>. Rejection filters throw <code>ValidationFailedException</code>. A filter that returns <code>null</code> can feed <code>DefaultValue</code> or fall back to the handler’s parameter default.
+    table.recipe-reference(aria-labelledby="attribute-filter-reference-title")
+      thead
+        tr
+          th(scope="col") Filter
+          th(scope="col") Behavior
+      tbody
+        tr
+          th(scope="row") <code>CastInt</code>, <code>CastInteger</code>, <code>CastFloat</code>
+          td Cast to <code>int</code> or <code>float</code>.
+        tr
+          th(scope="row") <code>CastBool</code>, <code>CastBoolean</code>
+          td Convert with PHP’s boolean filter. Unrecognized values become <code>false</code>.
+        tr
+          th(scope="row") <code>IsInt</code>, <code>IsInteger</code>, <code>IsFloat</code>, <code>IsBool</code>, <code>IsBoolean</code>
+          td Require the corresponding PHP type. Query strings can be converted by an earlier filter.
+        tr
+          th(scope="row") <code>Min</code>, <code>Max</code>
+          td Clamp to a lower or upper bound.
+        tr
+          th(scope="row") <code>IsGreaterThan</code>, <code>IsGreaterThanOrEqual</code>, <code>IsLessThan</code>, <code>IsLessThanOrEqual</code>
+          td Require a numeric value that satisfies the specified comparison.
+        tr
+          th(scope="row") <code>IsDivisibleBy</code>
+          td Check the remainder with PHP’s integer modulo operator. Use a nonzero divisor.
+        tr
+          th(scope="row") <code>IsNotEmpty</code>
+          td Reject values considered empty by PHP, including <code>0</code> and <code>"0"</code>.
+        tr
+          th(scope="row") <code>IsOneOf</code>, <code>OneOf</code>
+          td Check membership with strict comparison. <code>IsOneOf</code> rejects on failure. <code>OneOf</code> returns <code>null</code>.
+        tr
+          th(scope="row") <code>IsEmail</code>, <code>IsIpAddress</code>, <code>IsUrl</code>, <code>IsUuid</code>
+          td Reject invalid emails, IP addresses, URLs, or UUIDs. <code>IsUuid</code> accepts a version argument from 1 through 8, or 0 for shape only.
+        tr
+          th(scope="row") <code>Filter</code>, <code>SanitizedString</code>, <code>UnsafeString</code>
+          td Run a PHP <code>filter_var()</code> filter, sanitize special characters by default, or cast to a string without sanitizing, respectively.
+        tr
+          th(scope="row") <code>SanitizedUrl</code>, <code>SanitizedUuid</code>
+          td Keep a valid URL or UUID, otherwise yield <code>null</code>. <code>SanitizedUuid</code> supports versions 1 through 5, or 0 for shape only.
+        tr
+          th(scope="row") <code>Trim</code>, <code>TruncateAt</code>, <code>Replace</code>
+          td Trim characters, shorten a multibyte string, or replace a regex match. <code>Replace</code> takes an undelimited pattern and optional modifiers. Like <code>UnsafeString</code>, <code>SanitizedUuid</code> and <code>RegExp</code>, they read numbers as strings and turn a missing value, an array or an object into <code>null</code>, so the parameter’s default applies. This needs f4php/framework 0.2.21 or later.
+        tr
+          th(scope="row") <code>IsRegExpMatch</code>, <code>RegExp</code>
+          td Use a delimited PHP regex. <code>IsRegExpMatch</code> requires a match. <code>RegExp</code> extracts a numbered or named group and returns <code>null</code> on no match.
+        tr
+          th(scope="row") <code>DefaultValue</code>, <code>NullIfEmpty</code>
+          td Supply a fallback for <code>null</code>, or convert a PHP-empty value to <code>null</code>.
+        tr
+          th(scope="row") <code>ArrayKeys</code>, <code>ArrayOf</code>
+          td Filter named keys or every array item. <code>ArrayKeys</code> discards undeclared keys. <code>ArrayOf</code> preserves keys and maps non-array input to an empty array.
+        tr
+          th(scope="row") <code>Custom</code>
+          td Call your own filter with the value and validation context. A static method reference can be supplied as <code>[MyFilters::class, "normalize"]</code>.
+
+block references
+  li
+    a(href="https://github.com/f4php/framework/tree/main/src/F4/Core/Validator") Built-in validation attributes
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Validator.php") Handler argument filtering and defaults
+  li
+    a(href="../url-validation/") URL path filters
+  li
+    a(href="../before-middleware/#execution-order") Before middleware and validation order

@@ -1,0 +1,85 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Pass a page title and description to Pug"},
+      {"id": "advanced", "level": "Advanced", "title": "Add a custom header to the JSON response"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Customize each format on a shared route"},
+    ]
+
+block prerequisites
+  | Put the imports at the top of your Projects module and register each declared route in its <a href="../modules/#basic">constructor</a>. The examples use two sample projects.
+
+block content
+  +section("basic")
+    p The handler returns the project rows. The <code>after()</code> callback adds view values with <code>setMetaData()</code>. F4 gives Pug those values in <code>$response['meta']</code> and the project rows in <code>$response['data']</code>.
+    +code("ProjectsModule.php · imports and HTML route")
+      :esc
+        use F4\Core\ResponseInterface;
+        use F4\Core\Route;
+
+        $listProjects = fn(): array => [
+            ['code' => 'ALPHA'],
+            ['code' => 'BETA'],
+        ];
+
+        $htmlRoute = Route::get('/project-directory.html', $listProjects)
+            ->setTemplate('projects/directory.pug', 'text/html')
+            ->after(fn(ResponseInterface $response): ResponseInterface =>
+                $response
+                    ->setMetaData('title', 'Project directory')
+                    ->setMetaData('description', 'Browse the published projects.')
+            );
+    +code("templates/projects/directory.pug")
+      :esc
+        doctype html
+        html(lang="en")
+          head
+            meta(charset="utf-8")
+            title= $response['meta']['title']
+            meta(name="description" content=$response['meta']['description'])
+          body
+            h1= $response['meta']['title']
+            ul
+              each $project in $response['data']
+                li= $project['code']
+    p Open <code>/project-directory.html</code> to see the rendered page. The template turns the metadata into a <code>&lt;title&gt;</code> and a description <code>&lt;meta&gt;</code> tag. You can pass other view values to the template the same way.
+  +section("advanced")
+    p Keep the HTML route and reuse <code>$listProjects</code> for <code>/project-directory.json</code>. After the handler runs, count the rows it returned and send that count as a <code>Project-Count</code> header. <code>withHeader()</code> returns a new response, so return it from the callback.
+    +code("ProjectsModule.php · add the JSON route")
+      :esc
+        $jsonRoute = Route::get('/project-directory.json', $listProjects)
+            ->after(fn(ResponseInterface $response): ResponseInterface =>
+                $response->withHeader('Project-Count', (string) count($response->getData()))
+            );
+    +code("Inspect the headers and body")
+      :esc
+        curl -i http://localhost:8080/project-directory.json
+    p Use your app’s local origin in the command. The response includes <code>Project-Count: 2</code> and a JSON array with the two projects. The JSON emitter serializes <code>getData()</code> and sends the headers separately. An HTTP header can also be added to an HTML response with the same method.
+  +section("sophisticated")
+    p With the default <a href="../response-formats/#basic">response format settings</a>, one suffixless declaration can serve both URLs. Read <code>getResponseFormat()</code> in <code>after()</code> to put the count in the HTML description or the JSON header. Keep the Pug template and <code>$listProjects</code> from Basic.
+    +code("ProjectsModule.php · shared route declaration")
+      :esc
+        $route = Route::get('/project-directory', $listProjects)
+            ->setTemplate('projects/directory.pug', 'text/html')
+            ->after(function (ResponseInterface $response): ResponseInterface {
+                $count = count($response->getData());
+
+                return match ($response->getResponseFormat()) {
+                    'text/html' => $response
+                        ->setMetaData('title', 'Project directory')
+                        ->setMetaData('description', "Published projects in the directory: {$count}."),
+                    'application/json' => $response->withHeader('Project-Count', (string) $count),
+                    default => $response,
+                };
+            });
+    p Both formats use the same project list. If the list is paginated, this count is the number of rows in the current response. See <a href="../pagination/">Filter and paginate a list</a> for retrieving a total separately.
+
+block references
+  li
+    a(href="../response-formats/") Choose a route’s response format
+  li
+    a(href="../after-middleware/") Run after() middleware
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Response.php") F4 response methods

@@ -1,0 +1,976 @@
+extends /templates/layouts/base.pug
+
+include /templates/compare.pug
+
+block vars
+  - var title = 'F4 compared with Laravel and Symfony | f4php'
+  - var description = "The tasks from the f4php recipes, written in F4, Laravel and Symfony side by side, with notes on where each one reads better."
+  - var current = 'compare'
+  -
+    var areas = [
+      {"id": "configuration", "eyebrow": "Configuration", "title": "Use an app setting as a default", "winner": "F4", "why": "Typed constants work as default arguments and in attributes, where <code>config()</code> and injected values can’t."},
+      {"id": "modules", "eyebrow": "App structure", "title": "Define a route and register it", "winner": "F4", "why": "A route is a value that carries its input rules, middleware, error handling and template."},
+      {"id": "routes", "eyebrow": "Routing", "title": "Declare a route with its rules", "winner": "F4, Symfony", "why": "Input, access and output rules sit on the route declaration."},
+      {"id": "url-parameters", "eyebrow": "URL parameters", "title": "Match a typed path parameter", "winner": "Even", "why": "F4 pins UUID versions inline; the others load the row for you."},
+      {"id": "validation", "eyebrow": "Input validation", "title": "Reject a malformed query parameter", "winner": "Mixed", "why": "F4 and Symfony for scalar parameters, Laravel for nested arrays, Symfony for typed payloads."},
+      {"id": "sanitizing", "eyebrow": "Input sanitization", "title": "Clean up query parameters instead of rejecting them", "winner": "F4", "why": "Clamping, allowlists and trimming sit on the parameter, and none of them fails the request."},
+      {"id": "formats", "eyebrow": "Response formats", "title": "Serve one list as HTML and JSON", "winner": "F4", "why": "One handler serves HTML and JSON by URL suffix, with no branch."},
+      {"id": "groups", "eyebrow": "Groups and middleware", "title": "Protect a group of staff routes", "winner": "Even", "why": "All three attach shared rules once. Laravel has reusable middleware; F4 has inline closures."},
+      {"id": "exceptions", "eyebrow": "Exceptions", "title": "Turn a missing project into a 404", "winner": "Mixed", "why": "Symfony and Laravel for app-wide mappings, F4 for per-route or per-group handling."},
+      {"id": "debugging", "eyebrow": "Debugging", "title": "Inspect a request, its SQL and timing", "winner": "Symfony", "why": "The most complete profiler. F4’s is built in and works on JSON URLs."},
+      {"id": "queries", "eyebrow": "Queries", "title": "Filter, paginate and count a list", "winner": "Laravel", "why": "<code>paginate()</code> does the count, page math and links. F4 stays closest to SQL."},
+      {"id": "relations", "eyebrow": "Relations", "title": "Load related rows with a per-project limit", "winner": "F4", "why": "One statement with per-parent limits, returning arrays."},
+      {"id": "writes", "eyebrow": "Writes", "title": "Insert, upsert, and update from an expected state", "winner": "F4", "why": "<code>RETURNING</code> rows from inserts, upserts and guarded updates. Laravel is close."},
+      {"id": "concealing", "eyebrow": "Sensitive fields", "title": "Keep a field out of every response", "winner": "Even", "why": "One-line defaults in F4 and Laravel; Symfony’s allowlist is the safest."},
+      {"id": "localization", "eyebrow": "Localization", "title": "Translate a page with plural forms", "winner": "F4, Symfony", "why": "CLDR plural categories, and the locale in the URL with no extra code."},
+      {"id": "frontend", "eyebrow": "Frontend", "title": "Mount a Vue component in a server-rendered page", "winner": "Even", "why": "Vue islands in all three. Inertia is Laravel’s answer for full pages."},
+    ]
+
+block main
+  main.wrap.compare-page#main
+    header.recipe-intro
+      span.eyebrow Comparison
+      h1 F4, Laravel and Symfony, side by side
+      p.lede The tasks from the recipes, written the way each framework’s own documentation would write them. Use it to judge where F4 reads better, and where an established framework already does the job with less code.
+      p.prerequisites Snippets use Laravel 12 and Symfony 7.4 LTS with Doctrine ORM. Imports and namespaces are left out of all three. Every snippet uses the <a href="../examples/projects.sql" download>recipe schema</a>: singular table names, camelCase columns and UUID keys. That matches F4’s defaults, so Laravel and Doctrine need a few mapping lines that a schema built for their conventions would not, and those lines are marked. The fewest lines don’t win on their own. The test is whether a PHP developer can read the code and tell what runs, and in what order, without opening another file.
+    section.compare-section#summary(aria-labelledby="summary-title")
+      h2#summary-title At a glance
+      p Each row links to its comparison. The middle column names the framework whose version is shorter or clearer for that task.
+      .table-scroll
+        table.recipe-reference.compare-table
+          thead
+            tr
+              th(scope="col") Task
+              th(scope="col") Reads better in
+              th(scope="col") Why
+          tbody
+            each a in areas
+              tr
+                th(scope="row"): a(href=`#${a.id}`)= a.title
+                td= a.winner
+                td!= a.why
+    section.compare-section#choose-others(aria-labelledby="choose-others-title")
+      h2#choose-others-title When Laravel or Symfony is the better choice
+      ul.compare-list
+        li <strong>You need what ships around the router.</strong> Authentication, authorization policies, CSRF-protected forms, mail, queues, scheduling, notifications, file storage and rate limiting are part of Laravel and Symfony or maintained alongside them. F4 covers routing, validation, templates, sessions, localization and SQL. The rest is up to you.
+        li <strong>Your database isn’t PostgreSQL.</strong> f4php/db includes MySQL and SQLite adapters, but PostgreSQL is its first-class target, and Relentity requires PostgreSQL.
+        li <strong>You’re hiring, onboarding or planning for years.</strong> Laravel and Symfony have extensive documentation, books, courses, thousands of packages, predictable release cycles and long-term support. F4 is maintained by one person.
+        li <strong>You want typed rows.</strong> Eloquent models and Doctrine entities give you autocompletion and static analysis on every field. F4 returns arrays, so a misspelled key is only caught at runtime.
+        li <strong>You rely on their test tooling.</strong> Laravel’s HTTP tests and Symfony’s <code>WebTestCase</code> exercise routes in-process. F4 has no comparable test client yet.
+        li <strong>Your team knows Blade or Twig.</strong> F4 templates use Pug, which is whitespace-sensitive and less common among PHP developers and designers.
+        li <strong>You need PHP 8.2 or 8.3.</strong> F4 requires PHP 8.4, and Relentity requires 8.5.
+    section.compare-section#f4-bets(aria-labelledby="f4-bets-title")
+      h2#f4-bets-title What F4 is betting on
+      ul.compare-list
+        li <strong>Code reads close to plain English.</strong> The route syntax, Relentity and f4php/db are designed to be read with as little to learn as possible. <code>Projects::fetch()->matching($filter)->sortedBy(['code' => 'asc'])->limitedTo(20)->asTable()</code> says what it does, and so does <code>DB::update('project')->set($changes)->where($target)->returning('code')</code>. The bet is that a chain close to plain language is the easiest code to understand when someone else wrote it. Today that someone is realistically an LLM agent.
+        li <strong>Your app is organised around its features.</strong> F4 prescribes no controller folders, base classes or naming conventions. Routes and modules are plain PHP values and classes, so the code can follow the business domain instead of the framework’s layout.
+        li <strong>A route is one value.</strong> Its handler, input rules, middleware, exception handlers and template are attached to the same object and read from top to bottom. When you need to see or change how a request is processed, it is all in one place.
+        li <strong>Plain PHP features over conventions.</strong> F4 uses typed class constants for configuration, attributes on handler parameters for input, and closures for middleware. There are no YAML files, rule strings, magic method names or autowired constructors to trace.
+        li <strong>SQL stays visible.</strong> Builder methods follow clause order. PostgreSQL features such as <code>LATERAL</code>, <code>ON CONFLICT</code>, <code>RETURNING</code> and row comparisons are written, not abstracted away.
+        li <strong>What you fetch is what you get.</strong> Results are arrays, with no hydration, lazy loading or identity map, so touching a property never sends a hidden query.
+      p Those choices matter most when a person has to own code they didn’t write. Where they don’t help, the comparisons below say so.
+    +area("configuration")
+      p A page size that varies per environment, used as the default <code>$limit</code> of a repository method and as the cap on a query parameter.
+      .compare-grid
+        +col("F4")
+          +code("config/production.php · a class · a route", "F4")
+            :esc
+              class Config extends AbstractConfig
+              {
+                  public const int PAGE_SIZE = 20;
+                  public const int MAX_PAGE_SIZE = 100;
+              }
+
+              public static function recent(
+                  int $limit = Config::PAGE_SIZE,
+              ): array { /* ... */ }
+
+              Route::get('/projects', fn(
+                  #[CastInt, Min(1), Max(Config::MAX_PAGE_SIZE)]
+                  int $limit = Config::PAGE_SIZE,
+              ) => Projects::recent($limit));
+          p.compare-note Settings are typed class constants, so they are valid wherever PHP accepts a constant expression: default argument values, attribute arguments, other constants. The signature shows the real default, and the IDE jumps to it. Each environment has its own generated file. Environment variables, <code>.env</code> and INI files are read once, when <code>create-config</code> runs: at deploy time, or in the container’s entrypoint.
+        +col("Laravel")
+          +code("config/projects.php · a class · a route", "Laravel")
+            :esc
+              return [
+                  'page_size' => (int) env('PAGE_SIZE', 20),
+                  'max_page_size' => (int) env('MAX_PAGE_SIZE', 100),
+              ];
+
+              public static function recent(?int $limit = null): Collection
+              {
+                  $limit ??= Config::integer('projects.page_size');
+                  // ...
+              }
+
+              Route::get('/projects', function (Request $request) {
+                  $max = Config::integer('projects.max_page_size');
+                  $limit = $request->validate([
+                      'limit' => "nullable|integer|between:1,$max",
+                  ])['limit'] ?? null;
+                  return Projects::recent($limit);
+              });
+          p.compare-note <code>config()</code> is a function call, which PHP does not allow in a default value or an attribute. The signature says <code>null</code>, and the real default sits in the body, behind a string key. A bad limit is rejected rather than clamped. In production, <code>config:cache</code> writes the resolved values into one PHP file, much like F4’s generator.
+        +col("Symfony")
+          +code(".env · a repository · a controller", "Symfony")
+            :esc
+              PAGE_SIZE=20
+
+              public function __construct(
+                  #[Autowire(env: 'int:PAGE_SIZE')]
+                  private int $pageSize,
+              ) {}
+
+              public function recent(?int $limit = null): array
+              {
+                  $limit ??= $this->pageSize;
+                  // ...
+              }
+
+              // An attribute option can't read the environment:
+              #[MapQueryParameter(options: [
+                  'min_range' => 1, 'max_range' => 100,
+              ])] ?int $limit = null,
+          p.compare-note Values reach code through the container, as constructor arguments. That covers services, but not a default value or an attribute option, so the cap is a literal here. A PHP constant would work there too, but it can’t vary by environment. Encrypted secrets (<code>secrets:set</code>) ship with the framework.
+      p.compare-verdict <strong>F4.</strong> Constants work in signatures and attributes, where function calls and injected values can’t go, and PHP checks their types when the file loads. Environment values arrive the same way in all three. Run <code>create-config</code> in the container’s entrypoint, and F4 picks up variables injected at start, as Laravel and Symfony do.
+      +usedRecipes("configuration", "deployment")
+    +area("modules")
+      p A project page: a UUID path parameter, an access check, a 404 for a missing project and a template, registered by the Projects feature.
+      .compare-grid
+        +col("F4")
+          +code("src/App/Projects/routes.php · module", "F4")
+            :esc
+              function projectPage(CoreApiInterface $f4): Route
+              {
+                  return Route::get('/projects/{projectUUID:uuid4}',
+                      fn(string $projectUUID): array => Projects::fetch()
+                          ->matching(['projectUUID' => $projectUUID])
+                          ->asRow() ?? throw new ProjectNotFound(),
+                  )
+                      ->before(function () use ($f4): void {
+                          $f4->getSessionManager()->get('canRead')
+                              ?: throw new HttpException('Forbidden', 403);
+                      })
+                      ->on(ProjectNotFound::class, fn(
+                          ProjectNotFound $exception,
+                          RequestInterface $request,
+                          ResponseInterface $response,
+                      ) => $response->withStatus(404))
+                      ->setTemplate('projects/show.pug');
+              }
+
+              // ProjectsModule::__construct(CoreApiInterface &$f4):
+              $page = projectPage($f4);
+              $f4->addRoute($page);
+          p.compare-note The route is a plain PHP value, so the app decides where it lives: a function, a file per feature, a variable, a group, a test. Its input rule, access check, error handling and template travel with it, so everything that shapes how this request is processed reads in one place. Registering it takes one line, plus one entry in <code>Config::MODULES</code> for the module. There is no model binding, so the lookup and the 404 are written out.
+        +col("Laravel")
+          +code("routes/web.php", "Laravel")
+            :esc
+              Route::get('/projects/{project:projectUUID}',
+                  fn (Project $project) => view(
+                      'projects.show', compact('project'),
+                  ),
+              )
+                  ->whereUuid('project')
+                  ->can('view', 'project');
+          p.compare-note Shorter: route model binding loads the row and returns 404 when it is missing, and a policy answers <code>can()</code>. But <code>Route::get()</code> registers the route as it runs, so the declaration is a registration rather than a value to pass around. Custom error responses go in <code>bootstrap/app.php</code>, and the policy lives in its own class.
+        +col("Symfony")
+          +code("src/Controller/ProjectController.php", "Symfony")
+            :esc
+              final class ProjectController extends AbstractController
+              {
+                  #[Route('/projects/{projectUUID}', requirements: [
+                      'projectUUID' => Requirement::UUID_V4,
+                  ])]
+                  #[IsGranted('ROLE_PROJECT_READER')]
+                  #[Template('projects/show.html.twig')]
+                  public function show(
+                      #[MapEntity(mapping: [
+                          'projectUUID' => 'projectUUID',
+                      ])] Project $project,
+                  ): array {
+                      return ['project' => $project];
+                  }
+              }
+          p.compare-note Attributes keep the path rule, access check and template on the method, close to F4. A missing entity becomes a 404 with no code. The route exists only as metadata on a controller method, found by scanning <code>src/Controller</code>: it can’t be built in a variable, reused or registered conditionally.
+      p.compare-verdict <strong>F4.</strong> Only F4 makes the route a first-class value that carries its validation, middleware, error handling and template. Code can be arranged around business features rather than framework folders, and the full handling of a request is still in one place. Laravel is shorter here thanks to model binding, and neither Laravel nor Symfony needs a module list.
+      +usedRecipes("modules", "routes", "exception-handlers")
+    +area("routes")
+      p A page of the signed-in account’s projects: an optional <code>?limit=</code> from 1 to 100, a permission check, <code>Cache-Control: private, no-store</code>, and a template.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              $route = Route::get('/projects', function (
+                  #[CastInt, Min(1), Max(100)] int $limit = 20,
+              ) use ($account): array {
+                  return Projects::fetch()
+                      ->matching(['accountUUID' => $account->id()])
+                      ->sortedBy(['code' => 'asc'])
+                      ->limitedTo($limit)
+                      ->asTable();
+              })
+                  ->before(function () use ($account): void {
+                      if (!$account->canReadProjects()) {
+                          throw new HttpException('Forbidden', 403);
+                      }
+                  })
+                  ->after(fn(ResponseInterface $response) =>
+                      $response->withHeader(
+                          'Cache-Control', 'private, no-store'))
+                  ->setTemplate('projects/index.pug');
+          p.compare-note Reads top to bottom: input, query, access check, header, template. The handler’s signature is the input contract. An out-of-range limit is clamped, not rejected. The access check is inline, because F4 has no policy layer.
+        +col("Laravel")
+          +code("routes/web.php", "Laravel")
+            :esc
+              Route::get('/projects', function (Request $request) {
+                  $limit = $request->validate([
+                      'limit' => 'nullable|integer|between:1,100',
+                  ])['limit'] ?? 20;
+
+                  $projects = Project::query()
+                      ->where('accountUUID', $request->user()->accountUUID)
+                      ->orderBy('code')
+                      ->limit($limit)
+                      ->get();
+
+                  return response()
+                      ->view('projects.index', compact('projects'))
+                      ->header('Cache-Control', 'private, no-store');
+              })->can('read-projects');
+          p.compare-note Validation runs inside the handler. A bad limit redirects back with errors, or returns 422 to a JSON client. <code>can()</code> uses a gate defined in a service provider: the rule lives in another file, and any route can reuse it.
+        +col("Symfony")
+          +code("ProjectController.php", "Symfony")
+            :esc
+              #[Route('/projects', methods: ['GET'])]
+              #[IsGranted('ROLE_PROJECT_READER')]
+              public function index(
+                  #[MapQueryParameter(options: [
+                      'min_range' => 1, 'max_range' => 100,
+                  ])] int $limit = 20,
+              ): Response {
+                  $response = $this->render('projects/index.html.twig', [
+                      'projects' => $this->projects->findBy(
+                          ['account' => $this->getUser()->getAccount()],
+                          ['code' => 'ASC'],
+                          $limit,
+                      ),
+                  ]);
+                  $response->headers->set(
+                      'Cache-Control', 'private, no-store');
+
+                  return $response;
+              }
+          p.compare-note Attributes put input and access next to the method, much like F4. A rejected limit returns 404 by default. Roles come from the security configuration.
+      p.compare-verdict <strong>Even between F4 and Symfony.</strong> Both keep a route’s rules on its declaration. F4’s route is a value you can pass around and reuse for another format; Symfony’s is a controller method. Laravel’s handler is the shortest once authorization is already modeled as gates.
+      +usedRecipes("routes")
+    +area("url-parameters")
+      p <code>/projects/{uuid}.json</code> accepts only version 4 UUIDs and answers 404 for an unknown project.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              Route::get('/projects/{projectUUID:uuid4}.json',
+                  fn(string $projectUUID): array =>
+                      Projects::fetch(['projectUUID', 'code'])
+                          ->matching(['projectUUID' => $projectUUID])
+                          ->asRow()
+                      ?? throw new HttpException('Not found', 404),
+              );
+          p.compare-note The shape is part of the path. <code>uuid1</code> through <code>uuid8</code> check the version and variant. <code>int</code>, <code>float</code>, <code>bool</code>, <code>any</code> and <code>regexp(…)</code> cover the other shapes. The lookup and its 404 are written out.
+        +col("Laravel")
+          +code("routes/web.php", "Laravel")
+            :esc
+              Route::get('/projects/{project}.json',
+                  fn (Project $project) =>
+                      $project->only('projectUUID', 'code'),
+              )->whereUuid('project');
+          p.compare-note Route model binding loads the row and returns 404 by itself. <code>whereUuid()</code> accepts any UUID version. To pin a version, write your own pattern.
+        +col("Symfony")
+          +code("ProjectController.php", "Symfony")
+            :esc
+              #[Route('/projects/{id}.json', requirements: [
+                  'id' => Requirement::UUID_V4,
+              ])]
+              public function show(
+                  #[MapEntity(id: 'id')] Project $project,
+              ): JsonResponse {
+                  return $this->json([
+                      'projectUUID' => $project->getId(),
+                      'code' => $project->getCode(),
+                  ]);
+              }
+          p.compare-note <code>Requirement::UUID_V4</code> checks the version, like F4’s <code>uuid4</code>. The entity value resolver loads the row and returns 404 when it is missing.
+      p.compare-verdict <strong>Even.</strong> F4 is the most precise inline, but Laravel and Symfony look the row up for you, which saves the most code when a route maps to one entity.
+      +usedRecipes("url-validation")
+    +area("validation")
+      p <code>?offset=</code> must be an integer from 0 to 10000. Anything else gets an error response with a message. This is the strict case: the <a href="#sanitizing">next comparison</a> cleans input instead.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              Route::get('/projects.json', fn(
+                  #[Filter(FILTER_VALIDATE_INT), IsInt]
+                  #[IsGreaterThanOrEqual(0)]
+                  #[IsLessThanOrEqual(10000)]
+                  int $offset = 0,
+              ): array => Projects::fetch(['projectUUID', 'code'])
+                  ->limitedTo(20, $offset)
+                  ->asTable(),
+              )->on(ValidationFailedException::class, fn(
+                  ValidationFailedException $exception,
+                  RequestInterface $request,
+                  ResponseInterface $response,
+              ) => $response->withStatus(400)->setData([
+                  'error' => 'Offset must be 0 to 10000',
+              ]));
+          p.compare-note Each rule is a PHP attribute on the parameter, and the parameter’s type is the result. Only the <code>Is*</code> attributes reject input. A rejection is an exception you turn into a response with <code>on()</code>. Without a handler it is not a 400.
+        +col("Laravel")
+          +code("routes/web.php", "Laravel")
+            :esc
+              Route::get('/projects.json', function (Request $request) {
+                  $offset = $request->validate([
+                      'offset' => 'nullable|integer|between:0,10000',
+                  ])['offset'] ?? 0;
+
+                  return Project::select('projectUUID', 'code')
+                      ->offset($offset)->limit(20)->get();
+              });
+          p.compare-note A client that sends <code>Accept: application/json</code> gets a 422 with a message per field, with no extra code. A browser is redirected back. Nested input is where the rule strings shine: <code>'lines.*.minutes' =&gt; 'integer|between:1,6000'</code> covers every item of a list.
+        +col("Symfony")
+          +code("ProjectController.php", "Symfony")
+            :esc
+              #[Route('/projects.json')]
+              public function list(
+                  #[MapQueryParameter(
+                      options: ['min_range' => 0, 'max_range' => 10000],
+                      validationFailedStatusCode: 400,
+                  )] int $offset = 0,
+              ): JsonResponse {
+                  return $this->json(
+                      $this->projects->findBy([], null, 20, $offset),
+                  );
+              }
+          p.compare-note <code>filter_var()</code> options on the parameter attribute, close to F4. For JSON bodies, <code>\#[MapRequestPayload]</code> maps the input into a typed DTO with <code>Assert</code> constraints, including enums and dates.
+      p.compare-verdict <strong>Mixed.</strong> F4 and Symfony keep scalar rules on the typed parameter. For nested arrays Laravel’s dot rules are the shortest. For large typed JSON payloads Symfony’s DTOs are the most complete. F4 handles nested input with <code>ArrayKeys</code>, <code>ArrayOf</code> and <code>Custom</code>, but that code reads longer. Also note that F4 HTML-escapes string parameters that have no attributes. Add <code>\#[UnsafeString]</code> to get the raw text.
+      +usedRecipes("attribute-validation")
+    +area("sanitizing")
+      p A project list with optional filters. <code>?limit=</code> is kept between 1 and 100, an unknown <code>?status=</code> is ignored, and <code>?q=</code> is trimmed and cut to 100 characters. Bad input never fails the request.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              Route::get('/projects.json', fn(
+                  #[CastInt, Min(1), Max(100)] int $limit = 20,
+                  #[OneOf(['active', 'archived'])] ?string $status = null,
+                  #[Trim, TruncateAt(100)] ?string $q = null,
+              ): array => Projects::search($q, $status, $limit));
+          p.compare-note Every attribute except the <code>Is*</code> ones cleans the value instead of rejecting it, so the handler needs no <code>on()</code>. <code>limit=500</code> becomes 100 and <code>limit=abc</code> becomes 1. <code>status=deleted</code> becomes <code>null</code>, and so does <code>q</code> when it is missing or sent as an array. Attributes run left to right, and a parameter’s attributes replace F4’s default HTML escaping of strings.
+        +col("Laravel")
+          +code("routes/web.php", "Laravel")
+            :esc
+              Route::get('/projects.json', function (Request $request) {
+                  $limit = $request->integer('limit', 20);
+                  $limit = min(max($limit, 1), 100);
+                  $status = $request->enum('status', ProjectStatus::class);
+                  $q = $request->string('q')->limit(100, '')->value();
+
+                  return Project::search($q, $status, $limit);
+              });
+          p.compare-note Typed getters do most of the work: <code>integer()</code> falls back to 0 and <code>enum()</code> to <code>null</code>. Global middleware already trims every string and turns empty ones into <code>null</code>, app-wide. Clamping is written by hand, and the rules live in the body rather than the signature.
+        +col("Symfony")
+          +code("ProjectController.php", "Symfony")
+            :esc
+              #[Route('/projects.json')]
+              public function list(
+                  #[MapQueryParameter(flags: FILTER_NULL_ON_FAILURE)]
+                  ?int $limit = null,
+                  #[MapQueryParameter(flags: FILTER_NULL_ON_FAILURE)]
+                  ?ProjectStatus $status = null,
+                  #[MapQueryParameter] string $q = '',
+              ): JsonResponse {
+                  $limit = min(max($limit ?? 20, 1), 100);
+                  $q = mb_substr(trim($q), 0, 100);
+
+                  return $this->json(
+                      $this->projects->search($q, $status, $limit),
+                  );
+              }
+          p.compare-note Without <code>FILTER_NULL_ON_FAILURE</code>, a value that fails to parse gets a 404. With it, the parameter becomes <code>null</code>. Range and length limits are code in the body.
+      p.compare-verdict <strong>F4.</strong> The cleanup rules sit on the parameters, next to the type they produce, and none of them can fail the request. Choosing between rejecting and cleaning is choosing between <code>Is*</code> attributes and the rest. Laravel’s typed getters are concise, and its app-wide trimming saves a line, but clamping is manual in both Laravel and Symfony.
+      +usedRecipes("attribute-validation")
+    +area("formats")
+      p <code>/projects</code> renders a template, and the JSON version returns the same rows with a <code>Project-Count</code> header.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              $route = Route::get('/projects', $listProjects)
+                  ->setTemplate('projects/index.pug', 'text/html')
+                  ->after(fn(ResponseInterface $response) =>
+                      match ($response->getResponseFormat()) {
+                          'application/json' => $response->withHeader(
+                              'Project-Count',
+                              (string) count($response->getData()),
+                          ),
+                          default => $response,
+                      });
+
+              // /projects and /projects.html render the template,
+              // /projects.json serializes the same data.
+          p.compare-note The handler only returns data. The URL suffix picks the emitter, and the template applies only to HTML. Further formats such as CSV plug into <code>Config::RESPONSE_EMITTERS</code> without touching the route. Setting a header costs an <code>after()</code> callback.
+        +col("Laravel")
+          +code("routes/web.php", "Laravel")
+            :esc
+              Route::get('/projects', function (Request $request) {
+                  $projects = Project::select('projectUUID', 'code')
+                      ->orderBy('code')->limit(20)->get();
+
+                  if ($request->wantsJson()) {
+                      return response()->json($projects)
+                          ->header('Project-Count', $projects->count());
+                  }
+
+                  return view('projects.index', compact('projects'));
+              });
+          p.compare-note The format comes from the <code>Accept</code> header, so one URL serves both. That is arguably closer to HTTP, but harder to link to or cache. Many apps put JSON in <code>routes/api.php</code> with an API resource instead.
+        +col("Symfony")
+          +code("ProjectController.php", "Symfony")
+            :esc
+              #[Route('/projects.{_format}', format: 'html',
+                  requirements: ['_format' => 'html|json'])]
+              public function list(string $_format): Response
+              {
+                  $projects = $this->projects->findPublic();
+
+                  return $_format === 'json'
+                      ? $this->json($projects, headers: [
+                          'Project-Count' => count($projects),
+                      ])
+                      : $this->render('projects/index.html.twig', [
+                          'projects' => $projects,
+                      ]);
+              }
+          p.compare-note <code>_format</code> is a built-in route parameter, and its default lets the bare <code>/projects</code> match too. The branch between formats lives in the controller.
+      p.compare-verdict <strong>F4</strong> for formats: one data-returning handler serves every format with no branch. Laravel and Symfony are shorter when all you need is a header on one response, because the response object is right there.
+      +usedRecipes("response-formats", "response-metadata")
+    +area("groups")
+      p Everything under <code>/projects/manage</code> requires a staff permission and gets <code>Cache-Control: private, no-store</code>.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              $f4->addRouteGroup(RouteGroup::fromRoutes(
+                  Route::get('/settings.json', $settings),
+                  Route::get('/drafts.json', $listDrafts),
+              )
+                  ->setPathPrefix('/projects/manage')
+                  ->before(function () use ($f4): void {
+                      $session = $f4->getSessionManager();
+                      if ($session->get('canManageProjects') !== true) {
+                          throw new HttpException('Forbidden', 403);
+                      }
+                  })
+                  ->after(fn(ResponseInterface $response) =>
+                      $response->withHeader(
+                          'Cache-Control', 'private, no-store')));
+          p.compare-note The prefix, the access check and the header are closures on the group itself. Each scope (route, group, app) takes one <code>before()</code> and one <code>after()</code>, so several rules for one scope share a closure.
+        +col("Laravel")
+          +code("routes/web.php · a middleware class", "Laravel")
+            :esc
+              Route::prefix('projects/manage')
+                  ->middleware(['can:manage-projects', NoStore::class])
+                  ->group(function () use ($settings, $listDrafts) {
+                      Route::get('/settings.json', $settings);
+                      Route::get('/drafts.json', $listDrafts);
+                  });
+
+              // app/Http/Middleware/NoStore.php
+              public function handle(
+                  Request $request, Closure $next,
+              ): Response {
+                  $response = $next($request);
+                  $response->headers->set(
+                      'Cache-Control', 'private, no-store');
+
+                  return $response;
+              }
+          p.compare-note The prefix and middleware read as compactly as F4’s. The header needs a middleware class, which any group can then reuse. <code>can:</code> uses the same gates as the rest of the app.
+        +col("Symfony")
+          +code("ManageController.php · a listener", "Symfony")
+            :esc
+              #[Route('/projects/manage')]
+              #[IsGranted('ROLE_PROJECT_MANAGER')]
+              final class ManageController extends AbstractController
+              {
+                  #[Route('/settings.json')]
+                  public function settings(): JsonResponse { /* … */ }
+
+                  #[Route('/drafts.json')]
+                  public function drafts(): JsonResponse { /* … */ }
+              }
+
+              #[AsEventListener(event: KernelEvents::RESPONSE)]
+              final class NoStoreListener
+              {
+                  public function __invoke(ResponseEvent $event): void
+                  {
+                      $path = $event->getRequest()->getPathInfo();
+                      if (str_starts_with($path, '/projects/manage/')) {
+                          $event->getResponse()->headers
+                              ->set('Cache-Control', 'private, no-store');
+                      }
+                  }
+              }
+          p.compare-note Class-level attributes cover the prefix and access. Response changes go through a kernel listener that sees every request, so it filters by path itself.
+      p.compare-verdict <strong>Even for access rules</strong>, which all three attach once. F4 is shortest for a one-off response rule, because that rule is a closure on the group. Laravel’s middleware classes are better when the same rule repeats across the app, and Laravel ships common ones, such as maintenance mode (<code>php artisan down</code>) and rate limiting.
+      +usedRecipes("route-groups", "before-middleware", "after-middleware")
+    +area("exceptions")
+      p The lookup throws a domain exception. The JSON route answers 404 with an error message.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              Route::get('/projects/{projectUUID:uuid4}.json',
+                  fn(string $projectUUID): array =>
+                      Projects::fetch(['projectUUID', 'code'])
+                          ->matching(['projectUUID' => $projectUUID])
+                          ->asRow() ?? throw new ProjectNotFound(),
+              )->on(ProjectNotFound::class, fn(
+                  ProjectNotFound $exception,
+                  RequestInterface $request,
+                  ResponseInterface $response,
+              ) => $response->withStatus(404)->setData([
+                  'error' => 'Project not found',
+              ]));
+          p.compare-note A handler attaches to a route, a group or the app, and the innermost match wins. The same exception can mean a 404 on one route and a redirect on another. The callback signature is long.
+        +col("Laravel")
+          +code("bootstrap/app.php", "Laravel")
+            :esc
+              ->withExceptions(function (Exceptions $exceptions) {
+                  $exceptions->render(fn (
+                      ProjectNotFound $e, Request $request,
+                  ) => response()->json([
+                      'error' => 'Project not found',
+                  ], 404));
+              })
+
+              // Without a domain exception, firstOrFail()
+              // or abort(404) need no handler at all.
+          p.compare-note Rendering is configured in one app-wide place. For per-route behavior, the callback inspects the request. Eloquent’s <code>firstOrFail()</code> covers the common case on its own.
+        +col("Symfony")
+          +code("ProjectNotFound.php", "Symfony")
+            :esc
+              #[WithHttpStatus(404)]
+              final class ProjectNotFound extends \RuntimeException
+              {
+              }
+
+              // The error renderer answers 404 in the request's
+              // format. For a custom body, add a listener for
+              // KernelEvents::EXCEPTION.
+          p.compare-note One attribute maps a status to an exception class. A custom body or per-route handling goes in a <code>kernel.exception</code> listener.
+      p.compare-verdict <strong>Symfony and Laravel</strong> for app-wide mappings, which are shorter. <strong>F4</strong> when the handling depends on where the exception happens, such as a sign-in redirect for one group of pages only.
+      +usedRecipes("exception-handlers")
+    +area("debugging")
+      p Log an intermediate value, then look at the response, the queries and where the time went.
+      .compare-grid
+        +col("F4")
+          +code("Config · handler · URL", "F4")
+            :esc
+              // Active F4\Config (local):
+              public const bool DEBUG_MODE = true;
+
+              // In a handler:
+              $f4->log(['offset' => $offset], 'Projects page');
+
+              // Open any URL with +debug:
+              /projects.json+debug?offset=1
+          p.compare-note Built in and switched on by one constant. <code>+debug</code> works on any URL, JSON included, and shows the response, the route, the validated arguments, the queries, the session, the log and a profiler timeline.
+        +col("Laravel")
+          +code("Terminal · handler", "Laravel")
+            :esc
+              composer require laravel/telescope --dev
+              php artisan telescope:install
+              php artisan migrate
+
+              // In a handler:
+              Log::debug('Projects page', ['offset' => $offset]);
+
+              // Browse requests, queries and logs at /telescope
+          p.compare-note Telescope, a first-party package, records requests, queries, jobs, mail and more to a database. The in-page toolbar many teams use, Laravel Debugbar, is a community package.
+        +col("Symfony")
+          +code("Terminal · service", "Symfony")
+            :esc
+              composer require --dev symfony/profiler-pack
+
+              // In a service:
+              $this->logger->debug('Projects page', [
+                  'offset' => $offset,
+              ]);
+
+              // HTML pages get the toolbar. For JSON, follow
+              // the X-Debug-Token-Link response header.
+          p.compare-note The profiler and toolbar are the most complete of the three: events, container, security, forms, cache, HTTP client and more, with a history of requests.
+      p.compare-verdict <strong>Symfony.</strong> F4’s debugger needs the least setup and covers routes, SQL and timing. Symfony’s profiler covers far more, because the framework has far more subsystems to inspect.
+      +usedRecipes("debugger")
+    +area("queries")
+      p Projects that have open tasks, with an optional <code>enabled</code> filter, page <code>$page</code> of 20, and a total.
+      .compare-grid
+        +col("F4")
+          +code("f4php/db", "F4")
+            :esc
+              $filter = ['"projectUUID" IN ({#::#})' =>
+                  DB::select('projectUUID')->from('task')
+                      ->where(['completed' => false])];
+              if ($enabled !== null) {
+                  $filter['enabled'] = $enabled;
+              }
+
+              $projects = DB::select(['projectUUID', 'code'])
+                  ->from('project')
+                  ->where($filter)
+                  ->orderBy('code', 'projectUUID')
+                  ->limit(20, ($page - 1) * 20)
+                  ->asTable();
+              $total = (int) DB::select('COUNT(*)')
+                  ->from('project')->where($filter)->asValue();
+          p.compare-note The builder follows SQL clause order, and fragments are written in SQL. <code>{#::#}</code> embeds the subquery along with its parameters. The count is a second, explicit query: there is no paginator.
+        +col("Laravel")
+          +code("Query builder", "Laravel")
+            :esc
+              $projects = DB::table('project')
+                  ->select('projectUUID', 'code')
+                  ->whereIn('projectUUID', DB::table('task')
+                      ->select('projectUUID')
+                      ->where('completed', false))
+                  ->when($enabled !== null, fn ($query) =>
+                      $query->where('enabled', $enabled))
+                  ->orderBy('code')->orderBy('projectUUID')
+                  ->paginate(20);
+          p.compare-note <code>paginate()</code> reads <code>?page</code>, runs the count and returns links for a view or JSON. <code>when()</code> keeps optional filters in the chain. <code>cursorPaginate()</code> covers keyset pagination.
+        +col("Symfony")
+          +code("Doctrine ORM", "Symfony")
+            :esc
+              $qb = $this->em->createQueryBuilder()
+                  ->select('p')->from(Project::class, 'p')
+                  ->where('EXISTS (SELECT t.id FROM ' . Task::class
+                      . ' t WHERE t.project = p AND t.completed = false)')
+                  ->orderBy('p.code')->addOrderBy('p.id')
+                  ->setFirstResult(($page - 1) * 20)
+                  ->setMaxResults(20);
+              if ($enabled !== null) {
+                  $qb->andWhere('p.enabled = :enabled')
+                      ->setParameter('enabled', $enabled);
+              }
+
+              $projects = new Paginator($qb);
+              $total = count($projects);
+          p.compare-note DQL queries entities, not tables. Doctrine’s <code>Paginator</code> counts correctly even with joins. Many apps add KnpPaginatorBundle or Pagerfanta for page links.
+      p.compare-verdict <strong>Laravel.</strong> Its paginator does the count, the page math and the links for you. F4’s version is longer, but it is the SQL you would write by hand, including PostgreSQL row comparisons for cursors.
+      +usedRecipes("pagination", "compose-queries")
+    +area("relations")
+      p Twenty projects, each with its manager and its three latest tasks.
+      .compare-grid
+        +col("F4")
+          +code("Relentity", "F4")
+            :esc
+              class Projects extends AbstractRelentity
+              {
+                  public const string TABLE_NAME = 'project';
+                  public const string PRIMARY_KEY = 'projectUUID';
+                  public const array RELATIONS = [
+                      'manager' => static function () {
+                          return One::of(Managers::class);
+                      },
+                  ];
+              }
+
+              $projects = Projects::fetch(['projectUUID', 'code'])
+                  ->with([
+                      'manager',
+                      'recentTasks' => static fn() => Many::of(
+                          Tasks::fetch(['title', 'createdAt'])
+                              ->sortedBy(['createdAt' => 'desc'])
+                              ->limitedTo(3),
+                      ),
+                  ])
+                  ->sortedBy(['code' => 'asc'])
+                  ->limitedTo(20)
+                  ->asTable();
+          p.compare-note Relations are declared as data and loaded only when asked for. The whole result, including the per-project limit, is one PostgreSQL statement built with <code>LATERAL</code> joins and <code>jsonb</code>, returned as arrays.
+        +col("Laravel")
+          +code("Eloquent", "Laravel")
+            :esc
+              class Project extends Model
+              {
+                  // Mapping for this schema's naming:
+                  protected $table = 'project';
+                  protected $primaryKey = 'projectUUID';
+                  protected $keyType = 'string';
+                  public $incrementing = false;
+
+                  public function manager(): BelongsTo
+                  {
+                      return $this->belongsTo(
+                          Manager::class, 'managerUUID');
+                  }
+
+                  public function tasks(): HasMany
+                  {
+                      return $this->hasMany(Task::class, 'projectUUID');
+                  }
+              }
+
+              $projects = Project::query()
+                  ->select('projectUUID', 'code', 'managerUUID')
+                  ->with(['manager', 'tasks' => fn ($query) => $query
+                      ->select('projectUUID', 'title', 'createdAt')
+                      ->latest('createdAt')->limit(3)])
+                  ->orderBy('code')->limit(20)->get();
+          p.compare-note Relationship methods are familiar and well documented. Each relation runs its own query (three here). Native per-parent limits arrived in Laravel 11. Leaving the foreign key out of <code>select()</code> silently loads empty relations, and lazy loading causes N+1 queries unless you enable <code>preventLazyLoading()</code>.
+        +col("Symfony")
+          +code("Doctrine ORM", "Symfony")
+            :esc
+              #[ORM\Entity, ORM\Table(name: 'project')]
+              class Project
+              {
+                  #[ORM\Id, ORM\Column(name: '`projectUUID`')]
+                  private string $id;
+
+                  #[ORM\ManyToOne]
+                  #[ORM\JoinColumn(name: '`managerUUID`',
+                      referencedColumnName: '`managerUUID`')]
+                  private ?Manager $manager = null;
+
+                  // $code, $tasks, getters…
+              }
+
+              $projects = $em->createQuery(
+                  'SELECT p, m FROM App\Entity\Project p
+                   LEFT JOIN p.manager m ORDER BY p.code',
+              )->setMaxResults(20)->getResult();
+
+              // DQL has no per-project LIMIT for the tasks:
+              // use a second query or native SQL.
+          p.compare-note Doctrine maps rows to typed objects with change tracking, the strongest option for rich domain models. DQL has no <code>LATERAL</code> and no per-row limit, and camelCase columns need quoting.
+      p.compare-verdict <strong>F4</strong> for read models: one statement, explicit fields, and arrays you can return as JSON. Eloquent and Doctrine give you objects with types and behavior, which matter more in write-heavy domain code.
+      +usedRecipes("relations")
+    +area("writes")
+      p Add a project, re-import it without creating a duplicate, then publish it only if it is still a draft.
+      .compare-grid
+        +col("F4")
+          +code("Relentity", "F4")
+            :esc
+              $project = Projects::add($draft)->asRow();
+
+              $imported = Projects::add($snapshot)
+                  ->changeIfExists(changes: ['"code" = EXCLUDED."code"'])
+                  ->asRow();
+
+              $published = Projects::change([
+                  'enabled' => true, 'isPublic' => true,
+              ])
+                  ->matching($target, [
+                      'enabled' => false, 'isPublic' => false,
+                  ])
+                  ->asRow(); // null when it was already published
+          p.compare-note Writes return rows through <code>RETURNING</code>, so database defaults and the result of a guarded update come back in the same round trip. Conflict handling maps to PostgreSQL’s <code>ON CONFLICT</code>.
+        +col("Laravel")
+          +code("Eloquent", "Laravel")
+            :esc
+              $project = Project::create($draft); // needs $fillable
+
+              Project::upsert([$snapshot],
+                  uniqueBy: ['projectUUID'], update: ['code']);
+
+              $changed = Project::where($target)
+                  ->where(['enabled' => false, 'isPublic' => false])
+                  ->update(['enabled' => true, 'isPublic' => true]);
+              // $changed is a row count: query again for the row.
+          p.compare-note <code>create()</code>, <code>upsert()</code> and a conditional <code>update()</code> take one statement each. Mass-assignment protection (<code>$fillable</code>) is a deliberate safety step. Bulk writes return counts, not rows.
+        +col("Symfony")
+          +code("Doctrine ORM", "Symfony")
+            :esc
+              $project = new Project(...$draft);
+              $em->persist($project);
+              $em->flush();
+
+              // The ORM has no upsert: write INSERT … ON CONFLICT
+              // with DBAL.
+
+              $changed = $em->createQueryBuilder()
+                  ->update(Project::class, 'p')
+                  ->set('p.enabled', 'true')
+                  ->set('p.isPublic', 'true')
+                  ->where('p.id = :id')
+                  ->andWhere('p.enabled = false AND p.isPublic = false')
+                  ->setParameter('id', $id)
+                  ->getQuery()->execute(); // row count
+          p.compare-note The unit of work tracks object changes and flushes them in one transaction, which suits complex aggregates. Set-based writes and upserts drop down to DQL or DBAL.
+      p.compare-verdict <strong>F4</strong> for set-based writes on PostgreSQL, with Laravel close behind. Doctrine fits better when a write is a change to an object graph rather than a single statement.
+      +usedRecipes("add-data", "change-data")
+    +area("concealing")
+      p A manager’s password hash never leaves the server, and one public list also drops the manager’s email.
+      .compare-grid
+        +col("F4")
+          +code("Relentity", "F4")
+            :esc
+              class Managers extends AbstractRelentity
+              {
+                  public const string TABLE_NAME = 'manager';
+                  public const string PRIMARY_KEY = 'managerUUID';
+                  public const array DEFAULT_CONCEALING = ['passwordHash'];
+              }
+
+              // This list also drops the manager's email:
+              $projects = Projects::fetch()
+                  ->with('manager')
+                  ->concealing('$.manager.email')
+                  ->asTable();
+          p.compare-note Concealment applies to every executed row, including related rows and the rows returned by writes. A path removes a nested field for one query. Hidden fields are still fetched unless you list the columns.
+        +col("Laravel")
+          +code("Eloquent", "Laravel")
+            :esc
+              class Manager extends Model
+              {
+                  protected $hidden = ['passwordHash'];
+              }
+
+              // This list also drops the manager's email:
+              $projects = Project::with('manager')->get()
+                  ->each(fn (Project $project) =>
+                      $project->manager?->makeHidden('email'));
+          p.compare-note <code>$hidden</code> does the same at serialization time. Per-response changes to nested models need a loop or an API resource class.
+        +col("Symfony")
+          +code("Serializer groups", "Symfony")
+            :esc
+              class Manager
+              {
+                  #[Groups(['public', 'staff'])]
+                  private string $name;
+
+                  #[Groups(['staff'])]
+                  private string $email;
+
+                  #[Ignore]
+                  private string $passwordHash;
+              }
+
+              // Only fields in the group are serialized
+              // (Project's fields need groups too):
+              return $this->json($projects, context: [
+                  'groups' => ['public'],
+              ]);
+          p.compare-note Serialization groups are an allowlist. That is the safer default for public APIs, at the cost of annotating every field you expose.
+      p.compare-verdict <strong>Even.</strong> Defaults take one line in F4 and Laravel. F4’s paths are the shortest way to make a one-off nested change, and Symfony’s allowlist is the safest for public APIs.
+      +usedRecipes("conceal-columns")
+    +area("localization")
+      p A French project count with distinct wording for zero, one and many, and a URL that selects the language.
+      .compare-grid
+        +col("F4")
+          +code("Fluent · Pug", "F4")
+            :esc
+              # localization/projects.fr.ftl
+              projects-count = { $count ->
+                  [0] Aucun projet publié
+                  [one] Un projet publié
+                 *[other] { $count } projets publiés
+              }
+
+              //- templates/projects/index.pug
+              p= $t('projects-count', ['count' => $count])
+
+              // /projects.fr selects French, with no route change.
+          p.compare-note Fluent files are written for translators, and plural branches follow each language’s CLDR categories. The locale suffix <code>.fr</code> works on every route. F4 also checks the session and <code>Accept-Language</code>.
+        +col("Laravel")
+          +code("lang/fr · Blade", "Laravel")
+            :esc
+              // lang/fr/projects.php
+              return [
+                  'count' => '{0} Aucun projet publié'
+                      . '|{1} Un projet publié'
+                      . '|[2,*] :count projets publiés',
+              ];
+
+              {{-- resources/views/projects/index.blade.php --}}
+              <p>{{ trans_choice('projects.count', $count) }}</p>
+
+              // Locale from the URL: your own middleware that
+              // calls App::setLocale(), or a package.
+          p.compare-note Plural forms are pipe-separated strings with optional number ranges, chosen by Laravel’s own per-language rules. There is no built-in locale-in-URL routing.
+        +col("Symfony")
+          +code("ICU messages · Twig", "Symfony")
+            :esc
+              # translations/messages+intl-icu.fr.yaml
+              projects.count: >-
+                  {count, plural,
+                      =0 {Aucun projet publié}
+                      one {Un projet publié}
+                      other {# projets publiés}}
+
+              {# templates/projects/index.html.twig #}
+              <p>{{ 'projects.count'|trans({count: count}) }}</p>
+
+              // #[Route('/{_locale}/projects',
+              //     requirements: ['_locale' => 'en|fr'])]
+          p.compare-note ICU MessageFormat gives the same CLDR plural categories as Fluent. <code>_locale</code> is a built-in route parameter, and commands extract and lint translations.
+      p.compare-verdict <strong>F4 and Symfony.</strong> Both use CLDR plural categories and route the locale without extra code. Symfony’s tooling, such as message extraction and translation providers, is more mature. Fluent’s syntax is designed for translators to edit directly.
+      +usedRecipes("localization")
+    +area("frontend")
+      p The project list stays server-rendered HTML. A Vue component adds one interactive control.
+      .compare-grid
+        +col("F4")
+          +code("Pug · vite-plugin-f4", "F4")
+            :esc
+              //- templates/projects/index.pug
+              vite:resource(src="./CopyLink.vue" name="CopyLink"
+                element="#copy-link" bundle="projects")
+              html
+                head
+                  vite:bundle(name="projects")
+                body
+                  ul
+                    each $project in $response['data']
+                      li= $project['code']
+                  #copy-link
+          p.compare-note The template declares which component mounts where and which bundle loads it. vite-plugin-f4 generates the entry. Props come from the mount element’s data attributes.
+        +col("Laravel")
+          +code("Blade · Vite", "Laravel")
+            :esc
+              {{-- resources/views/projects/index.blade.php --}}
+              <head>@vite('resources/js/projects.js')</head>
+              <body>
+                <ul>
+                  @foreach ($projects as $project)
+                    <li>{{ $project->code }}</li>
+                  @endforeach
+                </ul>
+                <div id="copy-link"></div>
+              </body>
+
+              // resources/js/projects.js
+              import { createApp } from 'vue';
+              import CopyLink from './CopyLink.vue';
+              createApp(CopyLink).mount('#copy-link');
+          p.compare-note <code>@vite</code> plus a few lines of entry code, all standard Vite. For pages that are mostly Vue, Inertia replaces templates with components and is the more common Laravel choice.
+        +col("Symfony")
+          +code("Twig · Symfony UX Vue", "Symfony")
+            :esc
+              {# templates/projects/index.html.twig #}
+              {% block body %}
+                <ul>
+                  {% for project in projects %}
+                    <li>{{ project.code }}</li>
+                  {% endfor %}
+                </ul>
+                <div {{ vue_component('CopyLink') }}></div>
+              {% endblock %}
+
+              // assets/app.js (Webpack Encore)
+              registerVueControllerComponents(require.context(
+                  './vue/controllers', true, /\.vue$/));
+          p.compare-note Symfony UX Vue mounts components from Twig with props, close to F4’s approach. It needs Webpack Encore to compile <code>.vue</code> files. Stimulus and Live Components are the native alternatives.
+      p.compare-verdict <strong>Even.</strong> All three handle islands of Vue in server-rendered pages. F4 keeps the mount wiring in the template, while Laravel keeps it in JavaScript.
+      +usedRecipes("vue")

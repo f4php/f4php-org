@@ -1,0 +1,62 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Conceal a field by default"},
+      {"id": "advanced", "level": "Advanced", "title": "Conceal fields inside a relation"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Return only the public fields"},
+    ]
+
+block prerequisites
+  | The <code>manager</code> table has <code>managerUUID</code>, <code>name</code>, <code>email</code>, and <code>passwordHash</code>. The <a href="../relations/#advanced">manager relation</a> targets this entity. <a href="../../examples/projects.sql" download>Example schema and data</a>.
+
+block content
+  +section("basic")
+    p Use <code>DEFAULT_CONCEALING</code> to remove a sensitive key from executed row results, including the default <code>RETURNING</code> results of entity writes.
+    +code("Managers.php and its caller")
+      :esc
+        use F4\Relentity\AbstractRelentity;
+
+        class Managers extends AbstractRelentity
+        {
+            public const string TABLE_NAME = 'manager';
+            public const string PRIMARY_KEY = 'managerUUID';
+            public const array DEFAULT_CONCEALING = ['passwordHash'];
+        }
+
+        $managers = Managers::fetch()
+            ->sortedBy(['name' => 'asc', 'managerUUID' => 'asc'])
+            ->asTable();
+    p Concealment is applied after the database returns the data. To keep the data in the database, list only the columns you need in <code>fetch()</code>.
+  +section("advanced")
+    p When you fetch projects with managers, the manager’s default still applies. For this response, use a path to also remove <code>email</code> from each related manager.
+    +code("Project list · PHP")
+      :esc
+        $projects = Projects::fetch()
+            ->with('manager')
+            ->concealing('$.manager.email')
+            ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+            ->asTable();
+    p The path starts with the relation alias. For a to-many relation, the same syntax applies to every row in the nested list.
+  +section("sophisticated")
+    p For a public endpoint, list the columns to return for both the project and its manager. Replace the manager relation for this query so PostgreSQL returns only the manager’s name.
+    +code("Public project list · PHP")
+      :esc
+        use F4\Relentity\Relation\One;
+
+        $projects = Projects::fetch(['projectUUID', 'code'])
+            ->with([
+                'manager' => static fn() => One::of(Managers::fetch(['name'])),
+            ])
+            ->matching(['enabled' => true, 'isPublic' => true])
+            ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+            ->limitedTo(20)
+            ->asTable();
+    p This schema uses <code>project.isPublic</code> as a visibility rule. For private rows, enforce the current reader’s access in the route and in the query.
+
+block references
+  li
+    a(href="https://github.com/f4php/relentity#concealing-columns") Relentity concealment and strict mode
+  li
+    a(href="https://github.com/f4php/db#concealing-sensitive-columns") Query builder concealment

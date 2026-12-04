@@ -1,0 +1,94 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Enable and open the debugger"},
+      {"id": "advanced", "level": "Advanced", "title": "Inspect the route and log a value"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Trace SQL and request timing"},
+    ]
+
+block prerequisites
+  | Use a local F4 app with its Vite assets available. Run <code>npm run dev</code> in the F4 app, or build its assets with <code>npm run build</code> and serve the app through PHP.
+
+block content
+  +section("basic")
+    p <strong><code>DEBUG_MODE</code> must be enabled in the active <a href="../configuration/">F4 configuration</a>.</strong> Enable it locally. Keep production debug mode off because the debugger can expose request data, SQL, and implementation details.
+    +code("Active F4\\Config class · local configuration")
+      :esc
+        public const bool DEBUG_MODE = true;
+    p Append <code>+debug</code>, the default debug suffix, after the path and any <a href="../response-formats/">format suffix</a>, before the query string. Try it on an existing route or use the Projects endpoint below.
+    +code("Request URLs")
+      :esc
+        /projects.json?offset=1
+        /projects.json+debug?offset=1
+    p F4 runs the request and opens the debugger as an HTML page. Use <strong>Response</strong> to see what the original request produced, including the status, headers, and body. The screenshots use three synthetic public project records.
+    figure.recipe-figure
+      img(src="../../assets/debugger-response.webp" width="1800" height="825" loading="lazy" decoding="async" alt="F4 debugger Response tab with Body selected, showing HTTP 200 and a JSON page of two sample projects.")
+      figcaption Response → Body shows the JSON returned by the sample Projects request.
+  +section("advanced")
+    p Use <strong>Request</strong> for the incoming parameters and <strong>Route</strong> for the matched handler, validated arguments, and middleware that ran. When you need an intermediate value, add a labeled <code>$f4-&gt;log()</code> call and inspect <strong>Log</strong>.
+    p This example uses the <a href="../relations/">Projects entity</a> and the <a href="../../examples/projects.sql" download>example schema</a>. Register it in <code>Config::MODULES</code> using the <a href="../modules/#basic">module recipe</a>. The page size is <a href="../configuration/#basic"><code>Config::PROJECTS_PAGE_SIZE</code></a>. The call logs the offset after validation and the number of rows fetched.
+    +code("src/App/Projects/ProjectsModule.php")
+      :esc
+        <?php
+        namespace App\Projects;
+
+        use F4\Config;
+        use F4\Core\{CoreApiInterface, Route};
+        use F4\Core\Validator\{CastInt, Min};
+        use F4\ModuleInterface;
+
+        final class ProjectsModule implements ModuleInterface
+        {
+            public function __construct(CoreApiInterface &$f4)
+            {
+                $route = Route::get('/projects.json', function (
+                    #[CastInt, Min(0)] int $offset = 0,
+                ) use ($f4): array {
+                    $filter = ['isPublic' => true];
+                    $projects = Projects::fetch(['projectUUID', 'code'])
+                        ->matching($filter)
+                        ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                        ->limitedTo(Config::PROJECTS_PAGE_SIZE, $offset)
+                        ->asTable();
+
+                    $f4->log([
+                        'offset' => $offset,
+                        'returned' => count($projects),
+                    ], 'Projects page');
+
+                    return [
+                        'projects' => $projects,
+                        'total' => (int) Projects::count()->matching($filter)->asValue(),
+                    ];
+                });
+
+                $f4->addRoute($route);
+            }
+        }
+    figure.recipe-figure
+      img(src="../../assets/debugger-log.webp" width="1800" height="417" loading="lazy" decoding="async" alt="F4 debugger Log tab showing the Projects page entry with offset 1 and two returned rows.")
+      figcaption The Log tab shows the labeled value passed to <code>$f4-&gt;log()</code>.
+  +section("sophisticated")
+    p F4 captures SQL while debug mode and <code>DEBUG_DB_QUERIES</code> are enabled. Query capture is on by default. Set it in your local configuration if your app overrides it.
+    +code("Active F4\\Config class · SQL capture")
+      :esc
+        public const bool DEBUG_DB_QUERIES = true;
+    p Open <strong>Queries</strong> for <code>/projects.json+debug?offset=1</code>. Check that the page query carries the offset and that the count uses the same filter. Use <strong>Profiler</strong> to compare query execution with route setup and response rendering.
+    figure.recipe-figure
+      img(src="../../assets/debugger-queries.webp" width="1800" height="383" loading="lazy" decoding="async" alt="F4 debugger Queries tab showing a PostgreSQL SELECT with LIMIT 20 OFFSET 1 and a separate COUNT query.")
+      figcaption Queries lists the page query and total count in execution order.
+    figure.recipe-figure
+      img(src="../../assets/debugger-profiler.webp" width="1800" height="968" loading="lazy" decoding="async" alt="F4 debugger Profiler tab showing request setup, route matching, both SQL queries, and response rendering on a timeline.")
+      figcaption Profiler shows where this request spent its time, including both database calls.
+
+block references
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Debugger.php") Debugger capture and logging
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/AbstractConfig.php") Debugger configuration defaults
+  li
+    a(href="../configuration/") Define app-wide configuration
+  li
+    a(href="../pagination/") Filter and paginate a list

@@ -1,0 +1,181 @@
+extends /templates/layouts/base.pug
+
+block vars
+  - var title = "f4php | PHP libraries and practical recipes"
+  - var description = "Build dynamic PHP sites with f4php. Explore practical recipes for F4 routes, f4php/db queries, Relentity, and Vue, from Basic to Sophisticated."
+  - var current = 'overview'
+
+block main
+  main#main
+    section.wrap.hero(aria-labelledby="homepage-title")
+      div
+        span.eyebrow PHP libraries for web applications
+        h1#homepage-title PHP you can <em>still read</em> <span>when the agent's done</span>
+        .hero-description
+          p f4php brings routing, validation, SQL, and templates together. Its conventions help coding agents generate code that people can read and maintain.
+        .actions
+          a.button.button-primary(href="#recipes") Browse recipes
+          a.button(href="#get-started") Get started
+      .editor
+        div(aria-label="Code examples" hidden)
+          button.editor-tab#route-tab(type="button" aria-controls="route-preview" data-editor-tab) ProjectsModule.php
+          button.editor-tab#projects-template-tab(type="button" aria-controls="projects-template-preview" data-editor-tab) projects/index.pug
+          button.editor-tab#index-template-tab(type="button" aria-controls="index-template-preview" data-editor-tab) index.pug
+          button.editor-tab#entity-tab(type="button" aria-controls="entity-preview" data-editor-tab) Projects.php
+        .editor-pane#route-preview
+          pre(tabindex="0")
+            code
+              :esc
+                <?php
+
+                namespace App\Projects;
+
+                use F4\Config;
+                use F4\Core\{CoreApiInterface, Route};
+                use F4\Core\Validator\{CastInt, Min};
+                use F4\ModuleInterface;
+
+                final class ProjectsModule implements ModuleInterface
+                {
+                    public function __construct(CoreApiInterface &$f4)
+                    {
+                        $homeRoute = Route::get('/', fn(): array => []);
+
+                        $route = Route::get('/projects', fn(
+                            #[CastInt, Min(0)] int $offset = 0,
+                        ): array => Projects::fetch()
+                            ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
+                            ->limitedTo(Config::PROJECTS_PAGE_SIZE, $offset)
+                            ->asTable()
+                        )->setTemplate('projects/index.pug');
+
+                        $f4->addRoute($homeRoute);
+                        $f4->addRoute($route);
+                    }
+                }
+          .editor-caption
+            a(href="recipes/routes/#advanced") Declare a route
+            a(href="recipes/modules/#basic") Register the module
+        .editor-pane#projects-template-preview(hidden)
+          pre(tabindex="0")
+            code
+              :esc
+                extends ../index.pug
+
+                block title
+                  | Projects
+
+                block content
+                  h1 Projects
+                  - $projects = $response['data'] ?? []
+
+                  if $projects
+                    ul
+                      each $project in $projects
+                        li= $project['code']
+                  else
+                    p No projects yet.
+          .editor-caption
+            a(href="recipes/routes/#basic") Render a route template
+            span templates/projects/index.pug
+        .editor-pane#index-template-preview(hidden)
+          pre(tabindex="0")
+            code
+              :esc
+                doctype html
+                html(lang="en")
+                  head
+                    meta(charset="utf-8")
+                    meta(name="viewport" content="width=device-width, initial-scale=1")
+                    title
+                      block title
+                        | Project directory
+                  body
+                    main
+                      block content
+                        h1 Project directory
+                        a(href="/projects") Browse projects
+          .editor-caption
+            code DEFAULT_TEMPLATE = 'index.pug'
+            a(href="recipes/configuration/#basic") F4\Config
+        .editor-pane#entity-preview(hidden)
+          pre(tabindex="0")
+            code
+              :esc
+                use F4\Relentity\AbstractRelentity;
+                use F4\Relentity\Relation\One;
+
+                class Projects extends AbstractRelentity
+                {
+                    public const string TABLE_NAME = 'project';
+                    public const string PRIMARY_KEY = 'projectUUID';
+                    public const array RELATIONS = [
+                        'manager' => static function () {
+                            return One::of(Managers::class);
+                        },
+                    ];
+                }
+
+                $projects = Projects::fetch()->with('manager')->asTable();
+          .editor-caption
+            a(href="recipes/relations/#advanced") Load relations
+            span PHP
+    section.recipe-band#recipes(aria-labelledby="recipes-title")
+      .wrap.catalog
+        nav.contents(aria-label="Recipe index")
+          p.contents-title Recipe index
+          +recipeIndex('recipes/')
+        div
+          .section-head
+            div
+              h2#recipes-title Recipes
+              p Start with configuration and modules. Selected recipes also include an Extreme example.
+            .recipe-filter(hidden)
+              label.visually-hidden(for="recipe-search") Filter recipes
+              input#recipe-search(type="search" placeholder="Filter recipes" data-recipe-filter)
+          .recipe-grid#recipe-list
+            each r in recipes
+              article.recipe-card(data-recipe=r.keywords)
+                a(href=`recipes/${r.slug}/`)
+                  span.package-label= r.package
+                  h3= r.title
+                  p!= r.description
+          p.visually-hidden(role="status" data-filter-status)
+          p.filter-status(data-filter-empty hidden) No matching recipes. Try a package or technique, such as SQL or routing.
+    section.wrap.lower-section#get-started(aria-labelledby="start-title")
+      div
+        h2#start-title Get started
+        p Use the F4 starter to try the libraries together. Run the commands below, then open <a href="http://localhost:5173">localhost:5173</a> for the included tutorial.
+        p Requires PHP with <code>pgsql</code> and <code>mbstring</code>, Composer, Node.js with npm, and PostgreSQL. See the <a href="https://github.com/f4php/f4#requirements">starter requirements</a> for versions.
+        p To try the recipes, load the <a href="examples/projects.sql" download>example schema and data</a> in an empty PostgreSQL database. The Relentity examples also use <code>composer require f4php/relentity</code>.
+      +code("Terminal")
+        :esc
+          composer create-project f4php/f4 myapp
+          cd myapp
+          npm run dev
+    section.wrap.lower-section#packages(aria-labelledby="packages-title")
+      div
+        h2#packages-title Packages
+        p Use the F4 starter for a new app, or add packages like <code>f4php/db</code> and <code>f4php/relentity</code> to an existing one.
+      ul.package-list
+        li
+          a(href="https://github.com/f4php/f4") f4php/f4
+          span Application starter with a built-in tutorial.
+        li
+          a(href="https://github.com/f4php/framework") f4php/framework
+          span Routing, validation, middleware, and response rendering.
+        li
+          a(href="https://github.com/f4php/db") f4php/db
+          span Query builder that follows SQL clause order, with bound parameters and subqueries.
+        li
+          a(href="https://github.com/f4php/relentity") f4php/relentity
+          span Entity defaults, relations you load only when needed, and hidden columns.
+        li
+          a(href="https://github.com/f4php/vite-plugin-f4") vite-plugin-f4
+          span Vite bundles and Vue components for F4 templates.
+    section.wrap.lower-section#about(aria-labelledby="about-title")
+      h2#about-title About
+      div
+        p F4 is a one-man project. If it’s made your work easier, starring the repositories you use is a simple way to show your appreciation.
+        p
+          a(href="https://github.com/orgs/f4php/repositories") Find F4 repositories to star on GitHub

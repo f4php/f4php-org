@@ -1,0 +1,71 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Bind a value in a SELECT"},
+      {"id": "advanced", "level": "Advanced", "title": "Pass a query into another query"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Select the latest related row"},
+    ]
+
+block prerequisites
+  | Use a configured <code>f4php/db</code> adapter. The examples query <code>project</code> and <code>task</code> tables linked by <code>projectUUID</code>. <a href="../../examples/projects.sql" download>Example schema and data</a>.
+
+block content
+  +section("basic")
+    p Read the builder in SQL clause order. The condition array binds the boolean as a parameter. End with <code>asTable()</code> to execute and return rows.
+    +code("Select projects · PHP")
+      :esc
+        use F4\DB;
+
+        $projects = DB::select(['projectUUID', 'code'])
+            ->from('project')
+            ->where(['enabled' => true])
+            ->orderBy('code', 'projectUUID')
+            ->limit(20)
+            ->asTable();
+  +section("advanced")
+    p Find projects that have an open task. The <code>{#::#}</code> placeholder embeds the inner builder and carries its parameters into the outer statement.
+    +code("Subquery in WHERE · PHP")
+      :esc
+        use F4\DB;
+
+        $withOpenTasks = DB::select('projectUUID')
+            ->from('task')
+            ->where(['completed' => false]);
+
+        $projects = DB::select(['projectUUID', 'code'])
+            ->from('project')
+            ->where(['"projectUUID" IN ({#::#})' => $withOpenTasks])
+            ->orderBy('code', 'projectUUID')
+            ->asTable();
+    p Use <code>{#}</code> for a single value and <code>{#,...#}</code> for a list of values. Builders are mutable, so clone a shared builder before branching.
+  +section("sophisticated")
+    p When the list needs one specific task per project, use a PostgreSQL lateral join. The inner query sees the current outer project and has its own ordering and limit.
+    +code("Correlated join · PHP")
+      :esc
+        use F4\DB;
+
+        $latest = DB::select('title')
+            ->from('task t')
+            ->where(['"t"."projectUUID" = "p"."projectUUID"'])
+            ->orderBy(['t.createdAt' => 'desc', 't.taskUUID' => 'desc'])
+            ->limit(1);
+
+        $projects = DB::select(['p.projectUUID', 'p.code', 'latest.title'])
+            ->from('project p')
+            ->leftJoinLateral(['({#::#}) AS "latest"' => $latest])
+            ->on('true')
+            ->orderBy('p.code', 'p.projectUUID')
+            ->asTable();
+    p Projects with no tasks still appear, with <code>title</code> set to <code>null</code>.
+
+block references
+  li
+    a(href="../add-data/") Add rows with Relentity
+  li
+    a(href="../change-data/") Change rows with Relentity
+  li
+    a(href="https://github.com/f4php/db#placeholders") Query builder placeholder reference
+  li
+    a(href="https://github.com/f4php/db/tree/main/recipes") Executable database recipes

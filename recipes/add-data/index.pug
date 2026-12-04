@@ -1,0 +1,80 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Insert one project"},
+      {"id": "advanced", "level": "Advanced", "title": "Insert a batch in one statement"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Choose what a repeated import does"},
+      {"id": "db", "toc": "DB equivalent", "title": "Insert with F4\\DB", "nav": true},
+    ]
+
+block prerequisites
+  | Use the <a href="../relations/#basic">Projects entity</a> and load the <a href="../../examples/projects.sql" download>example PostgreSQL schema and data</a>. Use a fresh copy of the fixtures to repeat the insert examples.
+
+block content
+  +section("basic")
+    p Build the values explicitly. The sample schema needs a project UUID, an account UUID, a code, and both flags. The nullable manager is left unset.
+    +code("Insert a draft project · PHP")
+      :esc
+        $draft = [
+            'projectUUID' => '20000000-0000-4000-8000-000000000004',
+            'accountUUID' => '30000000-0000-4000-8000-000000000001',
+            'code' => 'DELTA',
+            'enabled' => false,
+            'isPublic' => false,
+        ];
+
+        $project = Projects::add($draft)->asRow();
+    p <code>asRow()</code> executes the insert and reads its <code>RETURNING</code> row. Relentity returns all columns by default and applies any entity <a href="../conceal-columns/">concealment rules</a> to the result. In an application, use the authorized account and validated values to build the row.
+  +section("advanced")
+    p Pass a list of rows to <code>add()</code> and use <code>asTable()</code> to read all the returned rows. Here both new projects inherit the account and flags from <code>$draft</code>.
+    +code("Insert two more drafts · PHP")
+      :esc
+        $projects = Projects::add([
+            [
+                ...$draft,
+                'projectUUID' => '20000000-0000-4000-8000-000000000005',
+                'code' => 'EPSILON',
+            ],
+            [
+                ...$draft,
+                'projectUUID' => '20000000-0000-4000-8000-000000000006',
+                'code' => 'ZETA',
+            ],
+        ])->asTable();
+    p Give every row the same columns and a distinct key. PostgreSQL inserts the batch as one statement. A constraint failure rejects the statement.
+  +section("sophisticated")
+    p Use this when you re-run an import that may contain rows you already have. <code>ignoreIfExists()</code> keeps the existing row and returns <code>null</code> from <code>asRow()</code>. <code>changeIfExists()</code> updates only the fields that the import manages.
+    +code("Two ways to handle an existing key · PHP")
+      :esc
+        $inserted = Projects::add($draft)
+            ->ignoreIfExists()
+            ->asRow();
+
+        $snapshot = [...$draft, 'code' => 'DELTA-2026'];
+
+        $imported = Projects::add($snapshot)
+            ->changeIfExists(changes: ['"code" = EXCLUDED."code"'])
+            ->asRow();
+    p Both methods use the entity’s primary key by default. An explicit conflict key needs a matching unique constraint or index. In the update above, <code>EXCLUDED</code> is the proposed row, so only its code replaces the stored value. The account and flags on the existing row are preserved. Conflict handling uses the key directly and bypasses entity visibility filters.
+  +section("db")
+    p As an alternative to the Basic insert, pass the same <code>$draft</code> to the query builder. Run this in place of the Relentity insert, since both use the same primary key.
+    +code("Direct INSERT · PHP")
+      :esc
+        use F4\DB;
+
+        $project = DB::insert()
+            ->into('project')
+            ->values($draft)
+            ->returning('projectUUID', 'code')
+            ->asRow();
+    p With the query builder, name the table and the columns you want back. Bound values still come from the array.
+
+block references
+  li
+    a(href="../change-data/") Change rows with Relentity
+  li
+    a(href="../compose-queries/") Compose SQL queries
+  li
+    a(href="https://github.com/f4php/relentity#adding-or-changing-a-row") Relentity write methods
