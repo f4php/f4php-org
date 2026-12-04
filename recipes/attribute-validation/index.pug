@@ -269,7 +269,7 @@ block content
         }
     p Use this pattern when a JSON contract needs strict types and nested validation. The handler enforces the rule that depends on both mode and date, and calculates in cents with integer rounding on 64-bit PHP.
   +section("filter-reference")
-    p Import these attributes from <code>F4\Core\Validator</code>. Rejection filters throw <code>ValidationFailedException</code>. A filter that returns <code>null</code> can feed <code>DefaultValue</code> or fall back to the handler’s parameter default.
+    p Import these attributes from <code>F4\Core\Validator</code>. Rejection filters throw <code>ValidationFailedException</code>, including for a missing value, an array such as <code>?offset[]=1</code>, or any other input of the wrong type, so a route’s <code>on()</code> handler sees every rejection. A filter that returns <code>null</code> can feed <code>DefaultValue</code> or fall back to the handler’s parameter default.
     table.recipe-reference(aria-labelledby="attribute-filter-reference-title")
       thead
         tr
@@ -293,7 +293,7 @@ block content
           td Require a numeric value that satisfies the specified comparison.
         tr
           th(scope="row") <code>IsDivisibleBy</code>
-          td Check the remainder with PHP’s integer modulo operator. Use a nonzero divisor.
+          td Require an integer, or a string that holds one, that divides evenly. A zero divisor is rejected when the attribute is created.
         tr
           th(scope="row") <code>IsNotEmpty</code>
           td Reject values considered empty by PHP, including <code>0</code> and <code>"0"</code>.
@@ -314,7 +314,7 @@ block content
           td Trim characters, shorten a multibyte string, or replace a regex match. <code>Replace</code> takes an undelimited pattern and optional modifiers. Like <code>UnsafeString</code>, <code>SanitizedUuid</code> and <code>RegExp</code>, they read numbers as strings and turn a missing value, an array or an object into <code>null</code>, so the parameter’s default applies.
         tr
           th(scope="row") <code>IsRegExpMatch</code>, <code>RegExp</code>
-          td Use a delimited PHP regex. <code>IsRegExpMatch</code> requires a match. <code>RegExp</code> extracts a numbered or named group and returns <code>null</code> on no match.
+          td Use a delimited PHP regex. <code>IsRegExpMatch</code> requires a match, and matches numbers as strings. <code>RegExp</code> extracts a numbered or named group and returns <code>null</code> on no match.
         tr
           th(scope="row") <code>DefaultValue</code>, <code>NullIfEmpty</code>
           td Supply a fallback for <code>null</code>, or convert a PHP-empty value to <code>null</code>.

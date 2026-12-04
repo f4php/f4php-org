@@ -16,7 +16,7 @@ block vars
       {"id": "sanitizing", "eyebrow": "Input sanitization", "title": "Clean up query parameters instead of rejecting them", "winner": "F4", "why": "Clamping, allowlists and trimming sit on the parameter, and none of them fails the request."},
       {"id": "nested", "eyebrow": "Nested input", "title": "Validate a list of structured items", "winner": "Mixed", "why": "Laravel is the shortest, Symfony returns typed objects, F4 cleans and casts each field in one declaration."},
       {"id": "formats", "eyebrow": "Response formats", "title": "Serve one list as HTML and JSON", "winner": "F4", "why": "One handler serves HTML and JSON by URL suffix, with no branch."},
-      {"id": "groups", "eyebrow": "Groups and middleware", "title": "Protect a group of staff routes", "winner": "Even", "why": "All three attach shared rules once. Laravel has reusable middleware; F4 has inline closures."},
+      {"id": "groups", "eyebrow": "Groups and middleware", "title": "Protect a group of staff routes", "winner": "Even", "why": "All three attach shared rules once. Laravel ships ready-made middleware such as <code>cache.headers</code>; F4 has inline closures."},
       {"id": "exceptions", "eyebrow": "Exceptions", "title": "Turn a missing project into a 404", "winner": "Mixed", "why": "Symfony and Laravel for app-wide mappings, F4 for per-route or per-group handling."},
       {"id": "debugging", "eyebrow": "Debugging", "title": "Inspect a request, its SQL and timing", "winner": "Symfony", "why": "The most complete profiler. F4’s is built in and works on JSON URLs."},
       {"id": "queries", "eyebrow": "Queries", "title": "Filter, paginate and count a list", "winner": "Laravel", "why": "<code>paginate()</code> does the count, page math and links. F4 stays closest to SQL."},
@@ -177,7 +177,7 @@ block main
               )
                   ->whereUuid('project')
                   ->can('view', 'project');
-          p.compare-note Shorter: route model binding loads the row and returns 404 when it is missing, and a policy answers <code>can()</code>. But <code>Route::get()</code> registers the route as it runs, so the declaration is a registration rather than a value to pass around. Custom error responses go in <code>bootstrap/app.php</code>, and the policy lives in its own class.
+          p.compare-note Shorter: route model binding loads the row and returns 404 when it is missing, and a policy answers <code>can()</code>. <code>Route::get()</code> is plain PHP too, so routes can be split across files or registered conditionally, but it registers the route as it runs rather than returning a value to pass around. Custom error responses go in <code>bootstrap/app.php</code>, and the policy lives in its own class.
         +col("Symfony")
           +code("src/Controller/ProjectController.php", "Symfony")
             :esc
@@ -189,15 +189,13 @@ block main
                   #[IsGranted('ROLE_PROJECT_READER')]
                   #[Template('projects/show.html.twig')]
                   public function show(
-                      #[MapEntity(mapping: [
-                          'projectUUID' => 'projectUUID',
-                      ])] Project $project,
+                      #[MapEntity(id: 'projectUUID')] Project $project,
                   ): array {
                       return ['project' => $project];
                   }
               }
-          p.compare-note Attributes keep the path rule, access check and template on the method, close to F4. A missing entity becomes a 404 with no code. The route exists only as metadata on a controller method, found by scanning <code>src/Controller</code>: it can’t be built in a variable, reused or registered conditionally.
-      p.compare-verdict <strong>F4.</strong> Only F4 makes the route a first-class value that carries its validation, middleware, error handling and template. Code can be arranged around business features rather than framework folders, and the full handling of a request is still in one place. Laravel is shorter here thanks to model binding, and neither Laravel nor Symfony needs a module list.
+          p.compare-note Attributes keep the path rule, access check and template on the method, close to F4. A missing entity becomes a 404 with no code. Scanning controllers for attributes is the default, not the only option: routes can also be declared in PHP with a <code>RoutingConfigurator</code> and registered per environment. Either way a route points at a controller method, and the access check and template stay on that method.
+      p.compare-verdict <strong>F4.</strong> All three can declare routes in PHP and register them conditionally. Only F4 makes the route a first-class value that carries its validation, middleware, error handling and template; in Laravel and Symfony those pieces sit on controllers, policies or app-wide configuration. Code can be arranged around business features rather than framework folders, and the full handling of a request is still in one place. Laravel is shorter here thanks to model binding, and neither Laravel nor Symfony needs a module list.
       +usedRecipes("modules", "routes", "exception-handlers")
     +area("routes")
       p A page of the signed-in account’s projects: an optional <code>?limit=</code> from 1 to 100, a permission check, <code>Cache-Control: private, no-store</code>, and a template.
@@ -404,7 +402,7 @@ block main
       p.compare-verdict <strong>F4.</strong> The cleanup rules sit on the parameters, next to the type they produce, and none of them can fail the request. Choosing between rejecting and cleaning is choosing between <code>Is*</code> attributes and the rest. Laravel’s typed getters are concise, and its app-wide trimming saves a line, but clamping is manual in both Laravel and Symfony.
       +usedRecipes("attribute-validation")
     +area("nested")
-      p A JSON body carries a list of tasks. Each task needs a non-empty title, minutes from 1 up to a limit, a boolean <code>isPublic</code>, a <code>dueOn</code> date and an optional list of short tags. The title length and the minutes limit are app-wide settings. Bad input gets a 422 that names the failing field.
+      p A JSON body carries a list of tasks. Each task needs a non-empty title, minutes from 1 up to a limit, a boolean <code>isPublic</code>, a <code>dueOn</code> in <code>YYYY-MM-DD</code> format and an optional list of short tags. The title length and the minutes limit are app-wide settings. Bad input gets a 422 that names the failing field.
       .compare-grid
         +col("F4")
           +code("ProjectsModule.php", "F4")
@@ -435,7 +433,7 @@ block main
                   'field' => $exception->getContext()->getPathAsString(),
                   'error' => $exception->getMessage(),
               ]));
-          p.compare-note One attribute tree with the same classes as scalar parameters, so the IDE completes and checks them. Limits come from typed <code>Config</code> constants. The handler gets cleaned, cast values (<code>"90"</code> becomes <code>90</code>) with unlisted keys dropped. Failures carry a path such as <code>tasks[1][minutes]</code>.
+          p.compare-note One attribute tree with the same classes as scalar parameters, so the IDE completes and checks them. Limits come from typed <code>Config</code> constants. The handler gets cleaned, cast values (<code>"90"</code> becomes <code>90</code>) with unlisted keys dropped. Failures, including a missing <code>dueOn</code>, carry a path such as <code>tasks[1][minutes]</code>. <code>CastBool</code> cleans rather than rejects, so a missing <code>isPublic</code> becomes <code>false</code>.
         +col("Laravel")
           +code("routes/web.php", "Laravel")
             :esc
@@ -456,7 +454,7 @@ block main
                       return ['received' => count($tasks)];
                   },
               );
-          p.compare-note The shortest, with an automatic 422 per field. Settings are concatenated into the rule strings. Values are checked but not cast: <code>"90"</code> stays a string. Rules are Laravel-specific strings the IDE can’t check, so a typo like <code>integr</code> surfaces only at runtime; editor plugins help.
+          p.compare-note The shortest, with an automatic 422 per field. Settings are concatenated into the rule strings. Values are checked but not cast: <code>"90"</code> stays a string. <code>date_format</code> also rejects impossible dates such as <code>2026-02-31</code>, which a format pattern lets through. Rules are Laravel-specific strings the IDE can’t check, so a typo like <code>integr</code> surfaces only at runtime; editor plugins help.
         +col("Symfony")
           +code("TaskController.php", "Symfony")
             :esc
@@ -571,26 +569,18 @@ block main
                           'Cache-Control', 'private, no-store')));
           p.compare-note The prefix, the access check and the header are closures on the group itself. Each scope (route, group, app) takes one <code>before()</code> and one <code>after()</code>, so several rules for one scope share a closure.
         +col("Laravel")
-          +code("routes/web.php · a middleware class", "Laravel")
+          +code("routes/web.php", "Laravel")
             :esc
               Route::prefix('projects/manage')
-                  ->middleware(['can:manage-projects', NoStore::class])
+                  ->middleware([
+                      'can:manage-projects',
+                      'cache.headers:private;no_store',
+                  ])
                   ->group(function () use ($settings, $listDrafts) {
                       Route::get('/settings.json', $settings);
                       Route::get('/drafts.json', $listDrafts);
                   });
-
-              // app/Http/Middleware/NoStore.php
-              public function handle(
-                  Request $request, Closure $next,
-              ): Response {
-                  $response = $next($request);
-                  $response->headers->set(
-                      'Cache-Control', 'private, no-store');
-
-                  return $response;
-              }
-          p.compare-note The prefix and middleware read as compactly as F4’s. The header needs a middleware class, which any group can then reuse. <code>can:</code> uses the same gates as the rest of the app.
+          p.compare-note The shortest here: the built-in <code>cache.headers</code> middleware sets the header, and <code>can:</code> uses the same gates as the rest of the app. A middleware class is needed only for a rule Laravel doesn’t ship, and any group can then reuse it.
         +col("Symfony")
           +code("ManageController.php · a listener", "Symfony")
             :esc
@@ -618,7 +608,7 @@ block main
                   }
               }
           p.compare-note Class-level attributes cover the prefix and access. Response changes go through a kernel listener that sees every request, so it filters by path itself.
-      p.compare-verdict <strong>Even for access rules</strong>, which all three attach once. F4 is shortest for a one-off response rule, because that rule is a closure on the group. Laravel’s middleware classes are better when the same rule repeats across the app, and Laravel ships common ones, such as maintenance mode (<code>php artisan down</code>) and rate limiting.
+      p.compare-verdict <strong>Even for access rules</strong>, which all three attach once. Laravel is the shortest for this header, thanks to its built-in <code>cache.headers</code> middleware, and it ships other common ones, such as rate limiting and maintenance mode. F4 handles any one-off rule as a closure on the group, with no class to write. Symfony needs a listener that filters by path.
       +usedRecipes("route-groups", "before-middleware", "after-middleware")
     +area("exceptions")
       p The lookup throws a domain exception. The JSON route answers 404 with an error message.
@@ -804,6 +794,7 @@ block main
                   protected $primaryKey = 'projectUUID';
                   protected $keyType = 'string';
                   public $incrementing = false;
+                  public $timestamps = false; // no created_at/updated_at
 
                   public function manager(): BelongsTo
                   {
@@ -874,6 +865,7 @@ block main
         +col("Laravel")
           +code("Eloquent", "Laravel")
             :esc
+              // Project as in Relations, with $timestamps = false
               $project = Project::create($draft); // needs $fillable
 
               Project::upsert([$snapshot],
