@@ -14,6 +14,7 @@ block vars
       {"id": "url-parameters", "eyebrow": "URL parameters", "title": "Match a typed path parameter", "winner": "Even", "why": "F4 pins UUID versions inline; the others load the row for you."},
       {"id": "validation", "eyebrow": "Input validation", "title": "Reject a malformed query parameter", "winner": "Mixed", "why": "F4 and Symfony for scalar parameters, Laravel for nested arrays, Symfony for typed payloads."},
       {"id": "sanitizing", "eyebrow": "Input sanitization", "title": "Clean up query parameters instead of rejecting them", "winner": "F4", "why": "Clamping, allowlists and trimming sit on the parameter, and none of them fails the request."},
+      {"id": "nested", "eyebrow": "Nested input", "title": "Validate a list of structured items", "winner": "Mixed", "why": "Laravel is the shortest, Symfony returns typed objects, F4 cleans and casts each field in one declaration."},
       {"id": "formats", "eyebrow": "Response formats", "title": "Serve one list as HTML and JSON", "winner": "F4", "why": "One handler serves HTML and JSON by URL suffix, with no branch."},
       {"id": "groups", "eyebrow": "Groups and middleware", "title": "Protect a group of staff routes", "winner": "Even", "why": "All three attach shared rules once. Laravel has reusable middleware; F4 has inline closures."},
       {"id": "exceptions", "eyebrow": "Exceptions", "title": "Turn a missing project into a 404", "winner": "Mixed", "why": "Symfony and Laravel for app-wide mappings, F4 for per-route or per-group handling."},
@@ -354,7 +355,7 @@ block main
                   );
               }
           p.compare-note <code>filter_var()</code> options on the parameter attribute, close to F4. For JSON bodies, <code>\#[MapRequestPayload]</code> maps the input into a typed DTO with <code>Assert</code> constraints, including enums and dates.
-      p.compare-verdict <strong>Mixed.</strong> F4 and Symfony keep scalar rules on the typed parameter. For nested arrays Laravel’s dot rules are the shortest. For large typed JSON payloads Symfony’s DTOs are the most complete. F4 handles nested input with <code>ArrayKeys</code>, <code>ArrayOf</code> and <code>Custom</code>, but that code reads longer. Also note that F4 HTML-escapes string parameters that have no attributes. Add <code>\#[UnsafeString]</code> to get the raw text.
+      p.compare-verdict <strong>Mixed.</strong> F4 and Symfony keep scalar rules on the typed parameter. For nested arrays Laravel’s dot rules are the shortest. For large typed JSON payloads Symfony’s DTOs are the most complete. Nested lists are compared <a href="#nested">below</a>. Also note that F4 HTML-escapes string parameters that have no attributes. Add <code>\#[UnsafeString]</code> to get the raw text.
       +usedRecipes("attribute-validation")
     +area("sanitizing")
       p A project list with optional filters. <code>?limit=</code> is kept between 1 and 100, an unknown <code>?status=</code> is ignored, and <code>?q=</code> is trimmed and cut to 100 characters. Bad input never fails the request.
@@ -400,6 +401,90 @@ block main
               }
           p.compare-note Without <code>FILTER_NULL_ON_FAILURE</code>, a value that fails to parse gets a 404. With it, the parameter becomes <code>null</code>. Range and length limits are code in the body.
       p.compare-verdict <strong>F4.</strong> The cleanup rules sit on the parameters, next to the type they produce, and none of them can fail the request. Choosing between rejecting and cleaning is choosing between <code>Is*</code> attributes and the rest. Laravel’s typed getters are concise, and its app-wide trimming saves a line, but clamping is manual in both Laravel and Symfony.
+      +usedRecipes("attribute-validation")
+    +area("nested")
+      p A JSON body carries a list of tasks. Each task needs a non-empty title of up to 200 characters, minutes from 1 to 6000, a boolean <code>isPublic</code>, a <code>dueOn</code> date and an optional list of short tags. Bad input gets a 422 that names the failing field.
+      .compare-grid
+        +col("F4")
+          +code("ProjectsModule.php", "F4")
+            :esc
+              Route::post('/projects/{projectUUID:uuid4}/tasks.json', fn(
+                  string $projectUUID,
+                  #[ArrayOf(new ArrayKeys([
+                      'title' => [new Trim(), new IsNotEmpty(), new TruncateAt(200)],
+                      'minutes' => [
+                          new Filter(FILTER_VALIDATE_INT), new IsInt(),
+                          new IsGreaterThanOrEqual(1), new IsLessThanOrEqual(6000),
+                      ],
+                      'isPublic' => new CastBool(),
+                      'dueOn' => new IsRegExpMatch('/^\d{4}-\d{2}-\d{2}$/'),
+                      'tags' => new ArrayOf(new Trim(), new TruncateAt(30)),
+                  ]))]
+                  array $tasks = [],
+              ): array => ['received' => count($tasks)],
+              )->on(ValidationFailedException::class, fn(
+                  ValidationFailedException $exception,
+                  RequestInterface $request,
+                  ResponseInterface $response,
+              ) => $response->withStatus(422)->setData([
+                  'field' => $exception->getContext()->getPathAsString(),
+                  'error' => $exception->getMessage(),
+              ]));
+          p.compare-note The structure is declared on the parameter with the same attributes as a scalar one. <code>ArrayOf</code> applies its filters to every item, and <code>ArrayKeys</code> lists the fields of each one. The handler receives cleaned and cast values: <code>"90"</code> becomes <code>90</code>, <code>"true"</code> becomes <code>true</code>, and titles are trimmed. Keys that are not listed are dropped, and missing tags become <code>[]</code>. A failure carries its path, such as <code>tasks[1][minutes]</code>. The result is still arrays, not objects.
+        +col("Laravel")
+          +code("routes/web.php", "Laravel")
+            :esc
+              Route::post('/projects/{project}/tasks.json',
+                  function (Request $request, Project $project) {
+                      $tasks = $request->validate([
+                          'tasks' => 'array',
+                          'tasks.*.title' => 'required|string|max:200',
+                          'tasks.*.minutes' => 'required|integer|between:1,6000',
+                          'tasks.*.isPublic' => 'required|boolean',
+                          'tasks.*.dueOn' => 'required|date_format:Y-m-d',
+                          'tasks.*.tags' => 'array',
+                          'tasks.*.tags.*' => 'string|max:30',
+                      ])['tasks'] ?? [];
+
+                      return ['received' => count($tasks)];
+                  },
+              );
+          p.compare-note The shortest version. Wildcard keys reach every item, and a JSON client gets a 422 with a message per field, such as <code>tasks.1.minutes</code>, without extra code. Rules check values but do not convert them: <code>"90"</code> passes <code>integer</code> and stays a string. Trimming comes from global middleware, and an over-long title is rejected rather than shortened.
+        +col("Symfony")
+          +code("TaskController.php", "Symfony")
+            :esc
+              final class TaskInput
+              {
+                  public function __construct(
+                      #[Assert\NotBlank, Assert\Length(max: 200)]
+                      public string $title,
+                      #[Assert\Range(min: 1, max: 6000)]
+                      public int $minutes,
+                      public bool $isPublic,
+                      public \DateTimeImmutable $dueOn,
+                      /** @var list<string> */
+                      #[Assert\All([new Assert\Length(max: 30)])]
+                      public array $tags = [],
+                  ) {}
+              }
+
+              final class TaskList
+              {
+                  public function __construct(
+                      /** @var list<TaskInput> */
+                      #[Assert\Valid]
+                      public array $tasks = [],
+                  ) {}
+              }
+
+              #[Route('/projects/{id}/tasks.json', methods: ['POST'])]
+              public function import(
+                  #[MapRequestPayload] TaskList $list,
+              ): JsonResponse {
+                  return $this->json(['received' => count($list->tasks)]);
+              }
+          p.compare-note The most complete result: typed objects, with <code>dueOn</code> already a date. Failures become a 422 listing every violation by path. It costs two classes, and the item type of each list comes from a <code>@var</code> docblock, which needs a PHPDoc parser installed.
+      p.compare-verdict <strong>Mixed.</strong> Laravel’s dot rules are the quickest to write. Symfony’s DTOs give typed objects and the most thorough error report, at the cost of extra classes. F4 sits between them. The whole structure is one attribute tree on the parameter, and the handler receives values that are already trimmed, cast and limited to the declared keys. The error response is yours to shape, and the result stays an array.
       +usedRecipes("attribute-validation")
     +area("formats")
       p <code>/projects</code> renders a template, and the JSON version returns the same rows with a <code>Project-Count</code> header.
