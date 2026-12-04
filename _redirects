@@ -1,0 +1,2 @@
+/recipes/conceal-columns /recipes/sensitive-columns/ 301
+/recipes/conceal-columns/* /recipes/sensitive-columns/:splat 301

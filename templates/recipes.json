@@ -133,8 +133,8 @@
     "keywords": "relentity entity remove delete rows drop cleanup cascade foreign key transaction DBTransaction returning DB"
   },
   {
-    "slug": "conceal-columns",
-    "title": "Conceal sensitive columns",
+    "slug": "sensitive-columns",
+    "title": "Sensitive columns",
     "package": "Relentity",
     "description": "Hide sensitive columns by default, keep them hidden in related records, and return fewer fields in a public response.",
     "keywords": "conceal hiding sensitive columns password hash privacy DTO nested JSON projection DEFAULT_CONCEALING"

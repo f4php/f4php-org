@@ -27,7 +27,7 @@ block content
         ];
 
         $project = Projects::add($draft)->asRow();
-    p <code>asRow()</code> executes the insert and reads its <code>RETURNING</code> row. Relentity returns all columns by default and applies any entity <a href="../conceal-columns/">concealment rules</a> to the result. In an application, use the authorized account and validated values to build the row.
+    p <code>asRow()</code> executes the insert and reads its <code>RETURNING</code> row. Relentity returns all columns by default and applies any entity <a href="../sensitive-columns/">concealment rules</a> to the result. In an application, use the authorized account and validated values to build the row.
   +section("advanced")
     p Pass a list of rows to <code>add()</code> and use <code>asTable()</code> to read all the returned rows. Here both new projects inherit the account and flags from <code>$draft</code>.
     +code("Insert two more drafts · PHP")

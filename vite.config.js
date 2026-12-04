@@ -26,6 +26,7 @@ const staticFiles = [
   'assets/instrument-serif-OFL.txt',
   'examples/projects.sql',
   'favicon.ico',
+  '_redirects',
 ];
 
 // The :esc filter: code samples are written unescaped in Pug. Pug keeps a block's trailing blank lines; drop them.

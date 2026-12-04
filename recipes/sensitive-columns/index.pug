@@ -54,6 +54,21 @@ block content
             ->limitedTo(20)
             ->asTable();
     p This schema uses <code>project.isPublic</code> as a visibility rule. For private rows, enforce the current reader’s access in the route and in the query.
+    p The opposite case is code that needs a concealed field, such as a sign-in check. Use <code>revealing()</code> to keep <code>passwordHash</code> for this query only. Every other query still conceals it.
+    +code("Sign-in check · PHP")
+      :esc
+        use F4\Core\Exception\HttpException;
+
+        $manager = Managers::fetch(['managerUUID', 'name', 'passwordHash'])
+            ->matching(['email' => $email])
+            ->revealing('passwordHash')
+            ->asRow();
+
+        if ($manager === null || !password_verify($password, $manager['passwordHash'])) {
+            throw new HttpException('Unauthorized', 401);
+        }
+        unset($manager['passwordHash']);
+    p Without <code>revealing()</code>, PostgreSQL still returns the hash and Relentity removes it from the row. Call <code>revealing()</code> only where the code itself uses the value, and drop the value before you store or return the row. <code>concealing()</code> wins over <code>revealing()</code> for the same key. Use a path such as <code>$.manager.passwordHash</code> to reveal a key inside a relation.
 
 block references
   li
