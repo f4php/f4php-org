@@ -25,6 +25,7 @@ block vars
       {"id": "concealing", "eyebrow": "Sensitive fields", "title": "Keep a field out of every response", "winner": "Even", "why": "One-line defaults in F4 and Laravel; Symfony’s allowlist is the safest."},
       {"id": "localization", "eyebrow": "Localization", "title": "Translate a page with plural forms", "winner": "F4, Symfony", "why": "CLDR plural categories, and the locale in the URL with no extra code."},
       {"id": "frontend", "eyebrow": "Frontend", "title": "Mount a Vue component in a server-rendered page", "winner": "Even", "why": "Vue islands in all three. Inertia is Laravel’s answer for full pages."},
+      {"id": "devserver", "eyebrow": "Dev server", "title": "Run PHP and Vite with live reload", "winner": "F4", "why": "One command, one URL, and a reload or HMR update for every PHP, Pug and Vue change by default."},
     ]
 
 block main
@@ -1067,3 +1068,40 @@ block main
           p.compare-note Symfony UX Vue mounts components from Twig with props, close to F4’s approach. It needs Webpack Encore to compile <code>.vue</code> files. Stimulus and Live Components are the native alternatives.
       p.compare-verdict <strong>Even.</strong> All three handle islands of Vue in server-rendered pages. F4 keeps the mount wiring in the template, while Laravel keeps it in JavaScript.
       +usedRecipes("vue")
+    +area("devserver")
+      p Start the app locally and edit a PHP route, a server template and a Vue component. The browser should pick up each change without a manual refresh.
+      .compare-grid
+        +col("F4")
+          +code("package.json · vite.config.js", "F4")
+            :esc
+              "dev": "concurrently 'composer run serve' 'sleep 1 && vite --force'"
+
+              // vite.config.js
+              plugins: [
+                  vue(),
+                  f4({
+                      backendUrl: `http://${composerJson.extra.f4.environments.local.server}`,
+                      dependencies: Object.keys(packageJson.dependencies),
+                  }),
+              ],
+          p.compare-note The starter ships this. <code>npm run dev</code> starts PHP’s built-in server and Vite together, and Vite proxies pages to PHP, so there is one URL. On a page with a <code>vite:bundle</code> tag, any <code>.php</code> or <code>.pug</code> change reloads it, and Vue, JS and CSS changes update in place.
+        +col("Laravel")
+          +code("composer.json · vite.config.js", "Laravel")
+            :esc
+              "dev": [
+                  "npx concurrently \"php artisan serve\" \"php artisan queue:listen\" \"php artisan pail\" \"npm run dev\""
+              ]
+
+              // vite.config.js
+              plugins: [
+                  laravel({ input: ['resources/js/app.js'], refresh: true }),
+                  vue(),
+              ],
+          p.compare-note Also one command, <code>composer run dev</code>, which adds the queue worker and a log tail. You browse the PHP server and Vite serves assets. <code>refresh: true</code> reloads on views, routes and a few folders; controller and model changes need extra paths.
+        +col("Symfony")
+          +code("Terminal", "Symfony")
+            :esc
+              $ symfony server:start -d
+              $ npm run dev-server    # Webpack Encore
+          p.compare-note The Symfony CLI serves PHP, and Encore’s dev server serves assets with HMR in a second terminal, or as a configured worker. Twig and PHP changes need a manual refresh unless you set up file watching. With AssetMapper there is no build step and no HMR.
+      p.compare-verdict <strong>F4.</strong> Everything runs from one command behind one URL, and every PHP, Pug and Vue change shows up on its own. Laravel is close, with a broader <code>composer run dev</code>, but reloads only for the paths it watches. Symfony needs the most assembly.
