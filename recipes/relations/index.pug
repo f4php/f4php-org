@@ -34,6 +34,7 @@ block content
     p Declare the manager on the entity. Relentity infers the join from <code>project.managerUUID</code> to <code>manager.managerUUID</code>. Call <code>with('manager')</code> when the result needs the nested row.
     +code("Projects.php and its caller")
       :esc
+        use App\Managers\Managers; // the app's Relentity class for the manager table
         use F4\Relentity\AbstractRelentity;
         use F4\Relentity\Relation\One;
 
@@ -49,12 +50,14 @@ block content
         }
 
         $projects = Projects::fetch()->with('manager')->asTable();
-    p Each row contains <code>manager</code>, which is <code>null</code> when there is no match. Plain <code>fetch()</code> leaves this relation out.
+    p Each row contains <code>manager</code>, which is <code>null</code> when there is no match. Plain <code>fetch()</code> leaves this relation out. A relation never adds result rows: its related data goes into a single column of each source row. <code>limitedTo()</code> and <code>skipping()</code> therefore count projects, however many related rows each project has.
   +section("sophisticated")
     p A relation returns related rows with <code>One</code>, <code>Many</code> or <code>ManyToMany</code>. It returns a summary with <code>Value</code>, or with <code>One</code> of an aggregate. How it joins grows only with the schema. Declare nothing when the keys follow the naming convention, and name the columns when they differ. Write the condition yourself when the rule is more than equal keys.
     p <strong>Default keys.</strong> <code>project.managerUUID</code> has the name of the manager's primary key, and <code>task.projectUUID</code> has the name of the project's. The link table <code>project_member</code> has both. Every relation of <code>Projects</code> works without a condition.
     +code("Projects.php · default keys")
       :esc
+        use App\Managers\Managers;
+        use App\Tasks\Tasks;
         use F4\Relentity\AbstractRelentity;
         use F4\Relentity\Relation\{Many, ManyToMany, One, RelationInterface, Value};
 
@@ -141,6 +144,7 @@ block content
     p <strong>Custom condition.</strong> A manager is responsible for the tasks of their own projects, and for the tasks of enabled projects that nobody manages yet. Pass that rule to <code>via()</code> as a condition collection. It replaces the generated condition, so <code>Source::column()</code> supplies the manager, and <code>project</code> refers to the link table.
     +code("Managers.php · custom condition")
       :esc
+        use App\Tasks\Tasks;
         use F4\DB\AnyConditionCollection as any;
         use F4\DB\ConditionCollection as all;
         use F4\Relentity\AbstractRelentity;
@@ -166,6 +170,10 @@ block content
     p Request the relations you need. Each statement is still a single query.
     +code("Callers · PHP")
       :esc
+        use App\Managers\Managers;
+        use App\Projects\Projects;
+        use App\Tasks\Tasks;
+
         $projects = Projects::fetch(['code'])
             ->with('manager', 'members', 'recentTasks', 'openTaskCount', 'taskStats', 'otherAccountProjects')
             ->sortedBy(['code' => 'asc'])
@@ -201,9 +209,12 @@ block content
     p The task <code>Open</code> is <code>blockedBy</code> <code>Private</code>, and <code>Private</code> <code>blocks</code> <code>Open</code>. Ada's <code>responsibleTasks</code> are the two <code>ALPHA</code> tasks and the task of the unmanaged, enabled <code>GAMMA</code>. Grace manages no project, so Grace gets only the <code>GAMMA</code> task.
   +section("extreme")
     p A project dashboard needs the total number of open public tasks and the latest completed public task for every project. When the detail panel opens, it also needs the manager and up to three open tasks created at or after that completion.
-    p Use the Projects, Managers, and Tasks entities and the <a href="../../examples/projects.sql" download>example PostgreSQL schema</a>. Put this function in the same namespace as the entities or import them at the top of the file.
+    p Use the Projects, Managers, and Tasks entities and the <a href="../../examples/projects.sql" download>example PostgreSQL schema</a>. The <code>use App\…</code> lines import them from wherever your app keeps them.
     +code("Project dashboard · PHP")
       :esc
+        use App\Managers\Managers;
+        use App\Projects\Projects;
+        use App\Tasks\Tasks;
         use F4\DB;
         use F4\Relentity\Relation\{Many, One};
 
