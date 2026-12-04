@@ -26,9 +26,22 @@ CREATE TABLE task (
     "isPublic" boolean NOT NULL
 );
 
+CREATE TABLE project_member (
+    "projectUUID" uuid NOT NULL REFERENCES project,
+    "managerUUID" uuid NOT NULL REFERENCES manager,
+    PRIMARY KEY ("projectUUID", "managerUUID")
+);
+
+CREATE TABLE task_dependency (
+    "taskUUID" uuid NOT NULL REFERENCES task,
+    "blockedByUUID" uuid NOT NULL REFERENCES task,
+    PRIMARY KEY ("taskUUID", "blockedByUUID")
+);
+
 -- Synthetic rows for the examples. The concealed value is a fixture.
 INSERT INTO manager ("managerUUID", name, email, "passwordHash") VALUES
-    ('10000000-0000-4000-8000-000000000001', 'Ada', 'ada@example.test', 'fixture-value');
+    ('10000000-0000-4000-8000-000000000001', 'Ada', 'ada@example.test', 'fixture-value'),
+    ('10000000-0000-4000-8000-000000000002', 'Grace', 'grace@example.test', 'fixture-value');
 
 INSERT INTO project ("projectUUID", "managerUUID", "accountUUID", code, enabled, "isPublic") VALUES
     ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
@@ -45,5 +58,14 @@ INSERT INTO task ("taskUUID", "projectUUID", title, "createdAt", completed, "isP
      'Private', '2026-01-02 09:00:00+00', true, false),
     ('40000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000003',
      'Hidden project', '2026-01-01 09:00:00+00', true, true);
+
+INSERT INTO project_member ("projectUUID", "managerUUID") VALUES
+    ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001'),
+    ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'),
+    ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002');
+
+-- "Open" waits for "Private"
+INSERT INTO task_dependency ("taskUUID", "blockedByUUID") VALUES
+    ('40000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000002');
 
 COMMIT;

@@ -5,12 +5,12 @@ block vars
     var sections = [
       {"id": "basic", "level": "Basic", "title": "Map a table and fetch its rows"},
       {"id": "advanced", "level": "Advanced", "title": "Request a declared relation"},
-      {"id": "sophisticated", "level": "Sophisticated", "title": "Limit a related collection per project"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Declare every kind of relation"},
       {"id": "extreme", "level": "Extreme", "title": "Combine optional relations with custom SQL"},
     ]
 
 block prerequisites
-  | Use PostgreSQL and <code>composer require f4php/relentity</code>. See the <a href="https://github.com/f4php/relentity#installation">installation reference</a> for PHP and adapter requirements. <code>Managers</code> maps to <code>manager</code> with primary key <code>managerUUID</code>. <code>Tasks</code> maps to <code>task</code> with primary key <code>taskUUID</code> and foreign key <code>projectUUID</code>. <a href="../../examples/projects.sql" download>Example schema and data</a>.
+  | Use PostgreSQL and <code>composer require f4php/relentity</code>. See the <a href="https://github.com/f4php/relentity#installation">installation reference</a> for PHP and adapter requirements. <code>Managers</code> maps to <code>manager</code> with primary key <code>managerUUID</code>. <code>Tasks</code> maps to <code>task</code> with primary key <code>taskUUID</code> and foreign key <code>projectUUID</code>. The link tables <code>project_member</code> and <code>task_dependency</code> appear in the Sophisticated example. <a href="../../examples/projects.sql" download>Example schema and data</a>.
 
 block content
   +section("basic")
@@ -51,24 +51,154 @@ block content
         $projects = Projects::fetch()->with('manager')->asTable();
     p Each row contains <code>manager</code>, which is <code>null</code> when there is no match. Plain <code>fetch()</code> leaves this relation out.
   +section("sophisticated")
-    p A dashboard needs the latest three tasks for each project. Add a relation for this query whose target chooses the fields, ordering, and per-project limit.
-    +code("Project dashboard · PHP")
+    p A relation returns related rows with <code>One</code>, <code>Many</code> or <code>ManyToMany</code>. It returns a summary with <code>Value</code>, or with <code>One</code> of an aggregate. How it joins grows only with the schema. Declare nothing when the keys follow the naming convention, and name the columns when they differ. Write the condition yourself when the rule is more than equal keys.
+    p <strong>Default keys.</strong> <code>project.managerUUID</code> has the name of the manager's primary key, and <code>task.projectUUID</code> has the name of the project's. The link table <code>project_member</code> has both. Every relation of <code>Projects</code> works without a condition.
+    +code("Projects.php · default keys")
       :esc
-        use F4\Relentity\Relation\Many;
+        use F4\Relentity\AbstractRelentity;
+        use F4\Relentity\Relation\{Many, ManyToMany, One, RelationInterface, Value};
 
-        $projects = Projects::fetch(['projectUUID', 'code'])
-            ->with([
-                'manager',
-                'recentTasks' => static fn() => Many::of(
-                    Tasks::fetch(['taskUUID', 'title', 'createdAt'])
-                        ->sortedBy(['createdAt' => 'desc', 'taskUUID' => 'desc'])
-                        ->limitedTo(3),
-                ),
-            ])
-            ->sortedBy(['code' => 'asc', 'projectUUID' => 'asc'])
-            ->limitedTo(20)
+        class Projects extends AbstractRelentity
+        {
+            public const string TABLE_NAME = 'project';
+            public const string PRIMARY_KEY = 'projectUUID';
+            public const array RELATIONS = [
+                // one related row: project.managerUUID = manager.managerUUID
+                'manager' => static function (): RelationInterface {
+                    return One::of(Managers::fetch(['name']));
+                },
+                // rows through a link table:
+                // project.projectUUID = project_member.projectUUID
+                // AND project_member.managerUUID = manager.managerUUID
+                'members' => static function (): RelationInterface {
+                    return ManyToMany::of(Managers::fetch(['name'])->sortedBy(['name' => 'asc']))
+                        ->via('project_member');
+                },
+                // a list of related rows: project.projectUUID = task.projectUUID
+                'recentTasks' => static function (): RelationInterface {
+                    return Many::of(
+                        Tasks::fetch(['title', 'createdAt'])
+                            ->sortedBy(['createdAt' => 'desc', 'taskUUID' => 'desc'])
+                            ->limitedTo(3),
+                    );
+                },
+                // a single aggregate value
+                'openTaskCount' => static function (): RelationInterface {
+                    return Value::of(Tasks::count()->matching(['completed' => false]));
+                },
+                // a row of aggregate values
+                'taskStats' => static function (): RelationInterface {
+                    return One::of(Tasks::aggregate([
+                        'count(*) FILTER (WHERE "completed") AS "completed"',
+                        'max("createdAt") AS "lastActivity"',
+                    ]));
+                },
+            ];
+        }
+    p <strong>Key names.</strong> The link table <code>task_dependency</code> relates tasks to tasks. Its <code>taskUUID</code> is the waiting task, and <code>blockedByUUID</code> is the task it waits for. Both sides are the <code>task</code> table, so the keys cannot say which column leads where. Give <code>via()</code> one array per side. Each array maps a column on the side closer to the source to a column on the side further away. Swap the columns to walk the link in the opposite direction.
+    +code("Tasks.php · key arrays")
+      :esc
+        use F4\Relentity\AbstractRelentity;
+        use F4\Relentity\Relation\{ManyToMany, RelationInterface};
+
+        class Tasks extends AbstractRelentity
+        {
+            public const string TABLE_NAME = 'task';
+            public const string PRIMARY_KEY = 'taskUUID';
+            public const array RELATIONS = [
+                // the tasks this task waits for
+                'blockedBy' => static function (): RelationInterface {
+                    return ManyToMany::of(Tasks::fetch(['title', 'completed']))->via(
+                        'task_dependency',
+                        ['taskUUID' => 'taskUUID'],        // this task = task_dependency.taskUUID
+                        ['blockedByUUID' => 'taskUUID'],   // task_dependency.blockedByUUID = blocking task
+                    );
+                },
+                // the tasks that wait for this task
+                'blocks' => static function (): RelationInterface {
+                    return ManyToMany::of(Tasks::fetch(['title']))->via(
+                        'task_dependency',
+                        ['taskUUID' => 'blockedByUUID'],   // this task = task_dependency.blockedByUUID
+                        ['taskUUID' => 'taskUUID'],        // task_dependency.taskUUID = waiting task
+                    );
+                },
+            ];
+        }
+    p Without a link table, the key goes in the second argument of <code>of()</code>. A string names a column that has the same name on both sides. The target's <code>matching()</code> adds a rule on top of that key. <code>Source::column()</code> refers to the current source row, so it can exclude the project itself from the list of other projects in its account.
+    +code("Projects.php · one more relation")
+      :esc
+        use F4\Relentity\Relation\Source;
+
+        // accountUUID of this project = accountUUID of the other project
+        'otherAccountProjects' => static function (): RelationInterface {
+            return Many::of(
+                Projects::fetch(['code'])->matching([
+                    '"project"."projectUUID" <> {#::#}' => Source::column('projectUUID'),
+                ]),
+                'accountUUID',
+            );
+        },
+    p <strong>Custom condition.</strong> A manager is responsible for the tasks of their own projects, and for the tasks of enabled projects that nobody manages yet. Pass that rule to <code>via()</code> as a condition collection. It replaces the generated condition, so <code>Source::column()</code> supplies the manager, and <code>project</code> refers to the link table.
+    +code("Managers.php · custom condition")
+      :esc
+        use F4\DB\AnyConditionCollection as any;
+        use F4\DB\ConditionCollection as all;
+        use F4\Relentity\AbstractRelentity;
+        use F4\Relentity\Relation\{Many, RelationInterface, Source};
+
+        class Managers extends AbstractRelentity
+        {
+            public const string TABLE_NAME = 'manager';
+            public const string PRIMARY_KEY = 'managerUUID';
+            public const array RELATIONS = [
+                'responsibleTasks' => static function (): RelationInterface {
+                    return Many::of(Tasks::fetch(['title', 'completed']))->via(
+                        'project',
+                        any::of([
+                            '"project"."managerUUID" = {#::#}' => Source::column('managerUUID'),
+                            all::of(['project.managerUUID' => null, 'project.enabled' => true]),
+                        ]),
+                        ['projectUUID' => 'projectUUID'],
+                    );
+                },
+            ];
+        }
+    p Request the relations you need. Each statement is still a single query.
+    +code("Callers · PHP")
+      :esc
+        $projects = Projects::fetch(['code'])
+            ->with('manager', 'members', 'recentTasks', 'openTaskCount', 'taskStats', 'otherAccountProjects')
+            ->sortedBy(['code' => 'asc'])
             ->asTable();
-    p You still get one result row per project. Iterate with <code>$project['recentTasks'] ?? []</code> so a project without tasks works too.
+
+        $tasks = Tasks::fetch(['title'])->with('blockedBy', 'blocks')->asTable();
+
+        $managers = Managers::fetch(['name'])->with('responsibleTasks')->asTable();
+    p With the example data, <code>ALPHA</code> has every value. <code>BETA</code> has no manager, members or tasks, so it shows how each kind reports nothing:
+    +code("Two rows of $projects")
+      :esc
+        [
+            'code' => 'ALPHA',
+            'manager' => ['name' => 'Ada'],
+            'members' => [['name' => 'Ada'], ['name' => 'Grace']],
+            'recentTasks' => [
+                ['title' => 'Private', 'createdAt' => '2026-01-02T09:00:00+00:00'],
+                ['title' => 'Open', 'createdAt' => '2026-01-01T09:00:00+00:00'],
+            ],
+            'openTaskCount' => 1,
+            'taskStats' => ['completed' => 1, 'lastActivity' => '2026-01-02T09:00:00+00:00'],
+            'otherAccountProjects' => [['code' => 'BETA']],
+        ],
+        [
+            'code' => 'BETA',
+            'manager' => null,
+            'members' => null,            // not [], so iterate over $project['members'] ?? []
+            'recentTasks' => null,
+            'openTaskCount' => 0,
+            'taskStats' => ['completed' => 0, 'lastActivity' => null],
+            'otherAccountProjects' => [['code' => 'ALPHA']],
+        ],
+    p The task <code>Open</code> is <code>blockedBy</code> <code>Private</code>, and <code>Private</code> <code>blocks</code> <code>Open</code>. Ada's <code>responsibleTasks</code> are the two <code>ALPHA</code> tasks and the task of the unmanaged, enabled <code>GAMMA</code>. Grace manages no project, so Grace gets only the <code>GAMMA</code> task.
   +section("extreme")
     p A project dashboard needs the total number of open public tasks and the latest completed public task for every project. When the detail panel opens, it also needs the manager and up to three open tasks created at or after that completion.
     p Use the Projects, Managers, and Tasks entities and the <a href="../../examples/projects.sql" download>example PostgreSQL schema</a>. Put this function in the same namespace as the entities or import them at the top of the file.
@@ -154,6 +284,10 @@ block references
     a(href="../change-data/") Change rows with Relentity
   li
     a(href="https://github.com/f4php/relentity#declaring-relations") Relentity relation declarations
+  li
+    a(href="https://github.com/f4php/relentity#join-conditions") Relentity join conditions and link tables
+  li
+    a(href="https://github.com/f4php/relentity#aggregates") Relentity aggregates
   li
     a(href="https://github.com/f4php/relentity#choosing-relations-per-query") Relentity per-query relations
   li
