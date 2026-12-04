@@ -311,7 +311,7 @@ block content
           td Keep a valid URL or UUID, otherwise yield <code>null</code>. <code>SanitizedUuid</code> supports versions 1 through 5, or 0 for shape only.
         tr
           th(scope="row") <code>Trim</code>, <code>TruncateAt</code>, <code>Replace</code>
-          td Trim characters, shorten a multibyte string, or replace a regex match. <code>Replace</code> takes an undelimited pattern and optional modifiers. Like <code>UnsafeString</code>, <code>SanitizedUuid</code> and <code>RegExp</code>, they read numbers as strings and turn a missing value, an array or an object into <code>null</code>, so the parameter’s default applies. This needs f4php/framework 0.2.21 or later.
+          td Trim characters, shorten a multibyte string, or replace a regex match. <code>Replace</code> takes an undelimited pattern and optional modifiers. Like <code>UnsafeString</code>, <code>SanitizedUuid</code> and <code>RegExp</code>, they read numbers as strings and turn a missing value, an array or an object into <code>null</code>, so the parameter’s default applies.
         tr
           th(scope="row") <code>IsRegExpMatch</code>, <code>RegExp</code>
           td Use a delimited PHP regex. <code>IsRegExpMatch</code> requires a match. <code>RegExp</code> extracts a numbered or named group and returns <code>null</code> on no match.
