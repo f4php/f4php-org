@@ -14,7 +14,7 @@ block prerequisites
 
 block content
   +section("basic")
-    p Name the capture after the handler parameter. The example data uses version 4 UUIDs, so this route uses <code>uuid4</code>. For an app that uses version 7 IDs, use <code>{projectUUID:uuid7}</code>. F4 supports <code>uuid1</code> through <code>uuid8</code> and checks the requested version and variant before the handler runs. Use the <a href="../relations/">Projects entity</a> for the lookup.
+    p Name the capture after the handler parameter. The example data uses version 4 UUIDs, so this route uses <code>uuid4</code>. For an app that uses version 7 IDs, use <code>{projectUUID:uuid7}</code>. Use plain <code>uuid</code> to accept any version. <code>uuid1</code> through <code>uuid8</code> accept only that version and also check the variant before the handler runs. Use the <a href="../relations/">Projects entity</a> for the lookup.
     +code("ProjectsModule.php · imports and route declaration")
       :esc
         use F4\Core\Exception\HttpException;

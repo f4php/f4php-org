@@ -279,7 +279,7 @@ block main
                           ->asRow()
                       ?? throw new HttpException('Not found', 404),
               );
-          p.compare-note The shape is part of the path. <code>uuid1</code> through <code>uuid8</code> check the version and variant. <code>int</code>, <code>float</code>, <code>bool</code>, <code>any</code> and <code>regexp(…)</code> cover the other shapes. The lookup and its 404 are written out.
+          p.compare-note The shape is part of the path. <code>uuid</code> matches a UUID of any version, and <code>uuid1</code> through <code>uuid8</code> match one specific version and check the variant. <code>int</code>, <code>float</code>, <code>bool</code>, <code>any</code> and <code>regexp(…)</code> cover the other shapes. The lookup and its 404 are written out.
         +col("Laravel")
           +code("routes/web.php", "Laravel")
             :esc
