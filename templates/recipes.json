@@ -126,6 +126,13 @@
     "keywords": "relentity entity change update edit write matching where affected rows scoped account state bulk returning DB"
   },
   {
+    "slug": "remove-data",
+    "title": "Remove rows with Relentity",
+    "package": "Relentity",
+    "description": "Remove one row, a selected set, or a project together with every row that refers to it.",
+    "keywords": "relentity entity remove delete rows drop cleanup cascade foreign key transaction DBTransaction returning DB"
+  },
+  {
     "slug": "conceal-columns",
     "title": "Conceal sensitive columns",
     "package": "Relentity",

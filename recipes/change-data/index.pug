@@ -6,6 +6,7 @@ block vars
       {"id": "basic", "level": "Basic", "title": "Update one project by key and account"},
       {"id": "advanced", "level": "Advanced", "title": "Update only from the expected state"},
       {"id": "sophisticated", "level": "Sophisticated", "title": "Change a selected set and return the affected IDs"},
+      {"id": "extreme", "level": "Extreme", "title": "Close a project and its tasks atomically"},
       {"id": "db", "toc": "DB equivalent", "title": "Update with F4\\DB", "nav": true},
     ]
 
@@ -55,6 +56,22 @@ block content
 
         $retiredIDs = array_column($retired, 'projectUUID');
     p An array of IDs in <code>matching()</code> becomes an <code>IN</code> condition. <code>asQuery()</code> exposes the builder without executing it, so you can select the <code>RETURNING</code> columns before <code>asTable()</code> runs the update. A write affects every matching row. Limit it with conditions, since <code>limitedTo()</code> applies to reads.
+  +section("extreme")
+    p Closing a project disables it and completes its open tasks. Both changes must land together, so queue them in one <code>DBTransaction</code>.
+    +code("Close a project · PHP")
+      :esc
+        use F4\DBTransaction;
+
+        [$closed, $completed] = DBTransaction::add([
+            Projects::change(['enabled' => false, 'isPublic' => false])
+                ->matching($target)
+                ->asQuery(returning: 'code'),
+            Tasks::change(['completed' => true])
+                ->matching(['projectUUID' => $target['projectUUID'], 'completed' => false])
+                ->asQuery(returning: 'title'),
+        ])->commit();
+    p <code>commit()</code> returns one result per queued statement, in order. <code>$closed</code> and <code>$completed</code> hold the <code>RETURNING</code> rows of each change. An error in either statement rolls both back. A statement that matches no rows is not an error, though: with a wrong <code>$target</code>, the project stays as it is and the transaction still commits. Keep conditions that must hold together in the same statement, as in the Advanced example.
+    p The statements are queued, so PHP cannot read the first result before the second runs. When a later step depends on an earlier one, express that in SQL, for example with a subquery. See <a href="../remove-data/#sophisticated">removing a project with its dependents</a>.
   +section("db")
     p Use the same <code>$changes</code> and <code>$target</code> from Basic. The DB builder spells out the table, <code>SET</code>, <code>WHERE</code>, and the columns to return.
     +code("Direct UPDATE · PHP")
@@ -70,6 +87,8 @@ block content
 block references
   li
     a(href="../add-data/") Add rows with Relentity
+  li
+    a(href="../remove-data/") Remove rows with Relentity
   li
     a(href="../compose-queries/") Compose SQL queries
   li

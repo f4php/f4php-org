@@ -1,0 +1,85 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "basic", "level": "Basic", "title": "Remove one task by key"},
+      {"id": "advanced", "level": "Advanced", "title": "Remove a selected set and return the affected IDs"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Remove a project with its dependents atomically"},
+      {"id": "db", "toc": "DB equivalent", "title": "Delete with F4\\DB", "nav": true},
+    ]
+
+block prerequisites
+  | Use the <a href="../relations/#basic">Projects</a> and Tasks entities, the <a href="../add-data/#extreme">ProjectMembers and TaskDependencies entities</a>, and a fresh copy of the <a href="../../examples/projects.sql" download>example PostgreSQL schema and data</a>.
+
+block content
+  +section("basic")
+    p Narrow <code>remove()</code> to one row with its primary key. This removes the only task of the GAMMA project.
+    +code("Remove a task · PHP")
+      :esc
+        $removed = Tasks::remove()
+            ->matching(['taskUUID' => '40000000-0000-4000-8000-000000000003'])
+            ->asRow();
+    p <code>asRow()</code> executes the delete and returns the removed row from <code>RETURNING</code>, or <code>null</code> when nothing matched. Like <code>change()</code>, <code>remove()</code> affects every matching row and ignores limits, so the conditions are what keep it to one row. An entity’s <code>DEFAULT_WHERE</code> applies here too, so rows hidden from <code>fetch()</code> are not removed either.
+  +section("advanced")
+    p Remove Grace from two projects in one statement. An array in <code>matching()</code> becomes an <code>IN</code> condition, and <code>asQuery()</code> lets you choose the returned columns.
+    +code("Remove selected memberships · PHP")
+      :esc
+        $left = ProjectMembers::remove()
+            ->matching([
+                'managerUUID' => '10000000-0000-4000-8000-000000000002',
+                'projectUUID' => [
+                    '20000000-0000-4000-8000-000000000001',
+                    '20000000-0000-4000-8000-000000000003',
+                ],
+            ])
+            ->asQuery(returning: 'projectUUID')
+            ->asTable();
+
+        $leftProjectUUIDs = array_column($left, 'projectUUID');
+    p The result lists only the memberships that existed and were removed. A project Grace was not a member of is simply absent.
+  +section("sophisticated")
+    p Removing ALPHA must also remove the rows that refer to it: its tasks, the dependencies of those tasks and its memberships. The example schema has no <code>ON DELETE CASCADE</code>, so remove them in one <code>DBTransaction</code>, children first.
+    +code("Remove a project and everything that refers to it · PHP")
+      :esc
+        use F4\DB;
+        use F4\DB\AnyConditionCollection as any;
+        use F4\DBTransaction;
+
+        $projectUUID = '20000000-0000-4000-8000-000000000001';
+        $projectTasks = DB::select('taskUUID')->from('task')->where(['projectUUID' => $projectUUID]);
+
+        [$dependencies, $tasks, $members, $projects] = DBTransaction::add([
+            TaskDependencies::remove()
+                ->matching(any::of([
+                    '"taskUUID" IN ({#::#})' => $projectTasks,
+                    '"blockedByUUID" IN ({#::#})' => $projectTasks,
+                ]))
+                ->asQuery(),
+            Tasks::remove()->matching(['projectUUID' => $projectUUID])->asQuery(returning: 'title'),
+            ProjectMembers::remove()->matching(['projectUUID' => $projectUUID])->asQuery(),
+            Projects::remove()->matching(['projectUUID' => $projectUUID])->asQuery(returning: 'code'),
+        ])->commit();
+    p The statements are queued and run in order between <code>BEGIN</code> and <code>COMMIT</code>. The first finds the project’s tasks with a subquery, because PHP cannot read results while the transaction runs. <code>commit()</code> returns one result per statement, in the same order.
+    p If any step fails, everything rolls back. Leave out the dependencies, for example, and removing the tasks violates a foreign key: the error is rethrown and nothing is removed. When the schema declares <code>ON DELETE CASCADE</code>, removing the project alone is enough, but the explicit version shows exactly what goes.
+  +section("db")
+    p As an alternative to the Basic example, delete with the query builder and name the columns to return.
+    +code("Direct DELETE · PHP")
+      :esc
+        use F4\DB;
+
+        $removed = DB::delete()
+            ->from('task')
+            ->where(['taskUUID' => '40000000-0000-4000-8000-000000000003'])
+            ->returning('taskUUID', 'title')
+            ->asRow();
+
+block references
+  li
+    a(href="../add-data/") Add rows with Relentity
+  li
+    a(href="../change-data/") Change rows with Relentity
+  li
+    a(href="https://github.com/f4php/db/blob/main/recipes/transactions.php") Transactions in f4php/db
+  li
+    a(href="https://github.com/f4php/relentity#shaping-a-statement") Relentity statement methods

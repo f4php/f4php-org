@@ -6,6 +6,7 @@ block vars
       {"id": "basic", "level": "Basic", "title": "Insert one project"},
       {"id": "advanced", "level": "Advanced", "title": "Insert a batch in one statement"},
       {"id": "sophisticated", "level": "Sophisticated", "title": "Choose what a repeated import does"},
+      {"id": "extreme", "level": "Extreme", "title": "Add a project with its tasks and members atomically"},
       {"id": "db", "toc": "DB equivalent", "title": "Insert with F4\\DB", "nav": true},
     ]
 
@@ -58,6 +59,54 @@ block content
             ->changeIfExists(changes: ['"code" = EXCLUDED."code"'])
             ->asRow();
     p Both methods use the entity’s primary key by default. An explicit conflict key needs a matching unique constraint or index. In the update above, <code>EXCLUDED</code> is the proposed row, so only its code replaces the stored value. The account and flags on the existing row are preserved. Conflict handling uses the key directly and bypasses entity visibility filters.
+  +section("extreme")
+    p A new project arrives with its first tasks, a dependency between them and its members. Store all of it or none of it. The link tables need two small entities with composite keys:
+    +code("ProjectMembers.php · TaskDependencies.php")
+      :esc
+        use F4\Relentity\AbstractRelentity;
+
+        class ProjectMembers extends AbstractRelentity
+        {
+            public const string TABLE_NAME = 'project_member';
+            public const array PRIMARY_KEY = ['projectUUID', 'managerUUID'];
+        }
+
+        class TaskDependencies extends AbstractRelentity
+        {
+            public const string TABLE_NAME = 'task_dependency';
+            public const array PRIMARY_KEY = ['taskUUID', 'blockedByUUID'];
+        }
+    p Queue one <code>add()</code> per entity in a <code>DBTransaction</code>. The app generates the UUIDs, so every statement can be built before anything runs.
+    +code("Create a project with its tasks · PHP")
+      :esc
+        use F4\DBTransaction;
+
+        $projectUUID = '20000000-0000-4000-8000-000000000007';
+        $draftUUID = '40000000-0000-4000-8000-000000000010';
+        $reviewUUID = '40000000-0000-4000-8000-000000000011';
+        $task = ['projectUUID' => $projectUUID, 'completed' => false, 'isPublic' => false];
+
+        [$project, $tasks, $members, $dependencies] = DBTransaction::add([
+            Projects::add([
+                'projectUUID' => $projectUUID,
+                'accountUUID' => '30000000-0000-4000-8000-000000000001',
+                'managerUUID' => '10000000-0000-4000-8000-000000000001',
+                'code' => 'ETA',
+                'enabled' => true,
+                'isPublic' => false,
+            ])->asQuery(),
+            Tasks::add([
+                [...$task, 'taskUUID' => $draftUUID, 'title' => 'Draft', 'createdAt' => '2026-02-01T09:00:00Z'],
+                [...$task, 'taskUUID' => $reviewUUID, 'title' => 'Review', 'createdAt' => '2026-02-02T09:00:00Z'],
+            ])->asQuery(),
+            ProjectMembers::add([
+                ['projectUUID' => $projectUUID, 'managerUUID' => '10000000-0000-4000-8000-000000000001'],
+                ['projectUUID' => $projectUUID, 'managerUUID' => '10000000-0000-4000-8000-000000000002'],
+            ])->asQuery(),
+            TaskDependencies::add(['taskUUID' => $reviewUUID, 'blockedByUUID' => $draftUUID])->asQuery(),
+        ])->commit();
+    p <code>asQuery()</code> turns each statement into a builder without running it. <code>commit()</code> runs them in order between <code>BEGIN</code> and <code>COMMIT</code>, and returns one result per statement, in the order they were added. Each result holds that statement’s <code>RETURNING</code> rows. Order the statements so foreign keys resolve: the project before its tasks, the tasks before their dependency.
+    p If any statement fails, for example a member with an unknown manager, the transaction rolls back and rethrows the error. The project and its tasks are not saved either.
   +section("db")
     p As an alternative to the Basic insert, pass the same <code>$draft</code> to the query builder. Run this in place of the Relentity insert, since both use the same primary key.
     +code("Direct INSERT · PHP")
@@ -74,6 +123,10 @@ block content
 block references
   li
     a(href="../change-data/") Change rows with Relentity
+  li
+    a(href="../remove-data/") Remove rows with Relentity
+  li
+    a(href="https://github.com/f4php/db/blob/main/recipes/transactions.php") Transactions in f4php/db
   li
     a(href="../compose-queries/") Compose SQL queries
   li
