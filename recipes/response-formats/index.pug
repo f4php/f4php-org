@@ -5,7 +5,7 @@ block vars
     var sections = [
       {"id": "basic", "level": "Basic", "title": "Serve HTML and JSON from one route"},
       {"id": "advanced", "level": "Advanced", "title": "Limit a route to one format"},
-      {"id": "sophisticated", "level": "Sophisticated", "title": "Allow a specific set of formats"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Add a CSV format and allow it per route"},
     ]
 
 block prerequisites
@@ -38,14 +38,63 @@ block content
             ->setTemplate('projects/index.pug', 'text/html');
     p With HTML as the default, <code>/projects.json</code> matches the JSON route, while <code>/projects</code> and <code>/projects.html</code> leave it unmatched. The print route matches <code>/projects/print</code>, <code>/projects/print.html</code>, and <code>/projects/print.htm</code> because all three select HTML. Use an explicit <code>.json</code> link when a client needs JSON.
   +section("sophisticated")
-    p Register one format-specific declaration per allowed media type, with the same base path and handler. This is useful when your app has more emitters and only some of them should serve an endpoint.
-    +code("ProjectsModule.php · allow HTML and JSON for the same path")
+    p An emitter turns the handler’s return value into a response body. Add one for CSV, register it under its media type with a <code>.csv</code> extension, then declare one route per format an endpoint should serve.
+    +code("src/App/Emitters/Csv.php")
+      :esc
+        <?php
+
+        namespace App\Emitters;
+
+        use F4\Config;
+        use F4\Core\{RequestInterface, ResponseInterface};
+        use F4\Core\ResponseEmitter\AbstractResponseEmitter;
+
+        final class Csv extends AbstractResponseEmitter
+        {
+            public function emit(ResponseInterface $response, ?RequestInterface $request = null): bool
+            {
+                $rows = $response->getData() ?? [];
+                if ($exception = $response->getException()) {
+                    $response = $response->withStatus($exception->getCode() >= 400 ? $exception->getCode() : 500);
+                    $rows = [['error' => $exception->getMessage()]];
+                }
+
+                $csv = fopen('php://temp', 'r+');
+                if ($rows) {
+                    fputcsv($csv, array_keys($rows[0]), escape: '');
+                }
+                foreach ($rows as $row) {
+                    fputcsv($csv, $row, escape: '');
+                }
+                rewind($csv);
+
+                $response = $response
+                    ->withHeader('Content-Type', 'text/csv; charset=' . Config::RESPONSE_CHARSET)
+                    ->withHeader('Content-Disposition', 'attachment');
+                $response->getBody()->write(stream_get_contents($csv));
+
+                return parent::emit($response);
+            }
+        }
+    p <code>AbstractResponseEmitter</code> sends the status line and headers, and skips the body for redirects and bodyless statuses. The emitter sets its own <code>Content-Type</code>. The header row comes from the first row’s keys, so return a list of rows with the same fields, as <code>asTable()</code> does. A failed request becomes a one-column <code>error</code> file with the exception’s status code.
+    +code("Active F4\\Config class · RESPONSE_EMITTERS constant")
+      :esc
+        public const array RESPONSE_EMITTERS = [
+            ...parent::RESPONSE_EMITTERS,
+            'text/csv' => [
+                'extensions' => ['.csv'],
+                'class' => \App\Emitters\Csv::class,
+            ],
+        ];
+    p The key is the media type that routes and templates refer to. Its extensions are the URL suffixes that select it. Spreading <code>parent::RESPONSE_EMITTERS</code> keeps the built-in HTML and JSON emitters.
+    +code("ProjectsModule.php · allow HTML, JSON and CSV for the same path")
       :esc
         $htmlRoute = Route::get('/projects.html', $listProjects)
             ->setTemplate('projects/index.pug', 'text/html');
         $jsonRoute = Route::get('/projects.json', $listProjects);
-    p Use these declarations in place of the suffixless <code>/projects</code> route. If the app also configures a CSV emitter, <code>/projects.csv</code> will match neither declaration. A suffixless <code>/projects</code> request selects whichever of these routes matches the configured default format.
-    p To make routes declared without a suffix serve only the default format across the whole app, turn on strict matching in the active <a href="../configuration/">configuration</a>. Then declare a separate route for each other format an endpoint should serve.
+        $csvRoute = Route::get('/projects.csv', $listProjects);
+    p Use these declarations in place of the suffixless <code>/projects</code> route and register each with <code>$f4-&gt;addRoute()</code>. <code>/projects.csv</code> downloads as <code>projects.csv</code>. A route with a suffix serves only that format, so an endpoint left out here never reaches the CSV emitter. A suffixless <code>/projects</code> request selects whichever of these routes matches the configured default format.
+    p Under relaxed matching, routes declared without a suffix accept every configured format, CSV included. To make them serve only the default format across the whole app, turn on strict matching in the active <a href="../configuration/">configuration</a>. Then declare a separate route for each other format an endpoint should serve.
     +code("Active F4\\Config class · optional app-wide setting")
       :esc
         public const bool STRICT_RESPONSE_FORMAT_MATCHING = true;
@@ -57,6 +106,8 @@ block references
     a(href="https://github.com/f4php/framework/blob/main/src/F4/AbstractConfig.php") Emitter mappings and matching defaults
   li
     a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Route.php") Route format matching
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/ResponseEmitter/AbstractResponseEmitter.php") Base class for response emitters
   li
     a(href="../after-middleware/#sophisticated") Handle unmatched requests with a 404 response
   li
