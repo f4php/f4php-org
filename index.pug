@@ -19,9 +19,9 @@ block main
       .editor
         div(aria-label="Code examples" hidden)
           button.editor-tab#route-tab(type="button" aria-controls="route-preview" data-editor-tab) ProjectsModule.php
+          button.editor-tab#entity-tab(type="button" aria-controls="entity-preview" data-editor-tab) Projects.php
           button.editor-tab#projects-template-tab(type="button" aria-controls="projects-template-preview" data-editor-tab) projects/index.pug
           button.editor-tab#index-template-tab(type="button" aria-controls="index-template-preview" data-editor-tab) index.pug
-          button.editor-tab#entity-tab(type="button" aria-controls="entity-preview" data-editor-tab) Projects.php
         .editor-pane#route-preview
           pre(tabindex="0")
             code
@@ -56,6 +56,28 @@ block main
           .editor-caption
             a(href="recipes/routes/#advanced") Declare a route
             a(href="recipes/modules/#basic") Register the module
+        .editor-pane#entity-preview(hidden)
+          pre(tabindex="0")
+            code
+              :esc
+                use F4\Relentity\AbstractRelentity;
+                use F4\Relentity\Relation\One;
+
+                class Projects extends AbstractRelentity
+                {
+                    public const string TABLE_NAME = 'project';
+                    public const string PRIMARY_KEY = 'projectUUID';
+                    public const array RELATIONS = [
+                        'manager' => static function () {
+                            return One::of(Managers::class);
+                        },
+                    ];
+                }
+
+                $projects = Projects::fetch()->with('manager')->asTable();
+          .editor-caption
+            a(href="recipes/relations/#advanced") Load relations
+            span PHP
         .editor-pane#projects-template-preview(hidden)
           pre(tabindex="0")
             code
@@ -98,28 +120,6 @@ block main
           .editor-caption
             code DEFAULT_TEMPLATE = 'index.pug'
             a(href="recipes/configuration/#basic") F4\Config
-        .editor-pane#entity-preview(hidden)
-          pre(tabindex="0")
-            code
-              :esc
-                use F4\Relentity\AbstractRelentity;
-                use F4\Relentity\Relation\One;
-
-                class Projects extends AbstractRelentity
-                {
-                    public const string TABLE_NAME = 'project';
-                    public const string PRIMARY_KEY = 'projectUUID';
-                    public const array RELATIONS = [
-                        'manager' => static function () {
-                            return One::of(Managers::class);
-                        },
-                    ];
-                }
-
-                $projects = Projects::fetch()->with('manager')->asTable();
-          .editor-caption
-            a(href="recipes/relations/#advanced") Load relations
-            span PHP
     section.recipe-band#recipes(aria-labelledby="recipes-title")
       .wrap.catalog
         nav.contents(aria-label="Recipe index")
