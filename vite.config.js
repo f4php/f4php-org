@@ -134,7 +134,7 @@ export default defineConfig({
             '> PHP libraries for web applications: the F4 framework (routes, modules, validation, Pug templates, Vite), f4php/db (a PostgreSQL query builder) and Relentity (entities and relations on top of f4php/db). Each recipe below is plain Markdown with Basic to Sophisticated examples, built from the same source as its HTML page.',
             'Source code: https://github.com/f4php/f4 (starter app), https://github.com/f4php/framework, https://github.com/f4php/db, https://github.com/f4php/relentity',
             ...sections,
-            `## Optional\n\n- [F4 compared with Laravel and Symfony](${siteUrl}compare/): the recipe tasks side by side in three frameworks, as HTML`,
+            `## Optional\n\n- [F4 compared with Laravel and Symfony](${siteUrl}compare/): the recipe tasks side by side in three frameworks, as HTML\n- [DB recipes](https://db.f4php.org/llms.txt): the f4php/db query builder on its own: statements, conditions, placeholders and connections`,
           ].join('\n\n') + '\n',
         });
       },
