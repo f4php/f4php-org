@@ -31,7 +31,7 @@ block content
             ->asTable();
     p Without <code>limitedTo()</code>, a fetch returns at most 100 rows, the entity’s <code>DEFAULT_LIMIT</code>. Override that constant on the entity, or call <code>unlimited()</code> when you need every row.
   +section("advanced")
-    p Declare the manager on the entity. Relentity infers the join from <code>project.managerUUID</code> to <code>manager.managerUUID</code>. Call <code>with('manager')</code> when the result needs the nested row.
+    p Declare the manager on the entity. <a href="https://relentity.f4php.org/">Relentity</a> infers the join from <code>project.managerUUID</code> to <code>manager.managerUUID</code>. Call <code>with('manager')</code> when the result needs the nested row.
     +code("Projects.php and its caller")
       :esc
         use App\Managers\Managers; // the app's Relentity class for the manager table

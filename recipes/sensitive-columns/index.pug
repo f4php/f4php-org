@@ -68,7 +68,7 @@ block content
             throw new HttpException('Unauthorized', 401);
         }
         unset($manager['passwordHash']);
-    p Without <code>revealing()</code>, PostgreSQL still returns the hash and Relentity removes it from the row. Call <code>revealing()</code> only where the code itself uses the value, and drop the value before you store or return the row. <code>concealing()</code> wins over <code>revealing()</code> for the same key. Use a path such as <code>$.manager.passwordHash</code> to reveal a key inside a relation.
+    p Without <code>revealing()</code>, PostgreSQL still returns the hash and <a href="https://relentity.f4php.org/">Relentity</a> removes it from the row. Call <code>revealing()</code> only where the code itself uses the value, and drop the value before you store or return the row. <code>concealing()</code> wins over <code>revealing()</code> for the same key. Use a path such as <code>$.manager.passwordHash</code> to reveal a key inside a relation.
 
 block references
   li
