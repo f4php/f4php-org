@@ -112,6 +112,13 @@
     "keywords": "entity relentity ORM relations relationship eager loading on-demand joins associations one many lateral extreme"
   },
   {
+    "slug": "with-relations",
+    "title": "Include related rows on demand with with()",
+    "package": "Relentity",
+    "description": "Declare relations once and include them per query, make one the default, pass a customized entity to <code>with()</code> as a callable, then shape a relation from the source statement.",
+    "keywords": "relentity with without on demand eager loading include relation alias DEFAULT_RELATIONS RELATIONS callable closure arrow function first-class callable customize target helper per query source statement parent property private(set) visibility One Many Value"
+  },
+  {
     "slug": "add-data",
     "title": "Add rows with Relentity",
     "package": "Relentity",
