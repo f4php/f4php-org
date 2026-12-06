@@ -60,7 +60,7 @@ block main
         li <strong>You want typed rows.</strong> Eloquent models and Doctrine entities give you autocompletion and static analysis on every field. F4 returns arrays, so a misspelled key is only caught at runtime.
         li <strong>You rely on their test tooling.</strong> Laravel’s HTTP tests and Symfony’s <code>WebTestCase</code> exercise routes in-process. F4 has no comparable test client yet.
         li <strong>Your team knows Blade or Twig.</strong> F4 templates use Pug, which is whitespace-sensitive and less common among PHP developers and designers.
-        li <strong>You need PHP 8.2 or 8.3.</strong> F4 requires PHP 8.4, and Relentity requires 8.5.
+        li <strong>You need PHP 8.2 or 8.3.</strong> F4 requires PHP 8.4.28 or later, and Relentity requires 8.5.13 or later.
     section.compare-section#f4-bets(aria-labelledby="f4-bets-title")
       h2#f4-bets-title What F4 is betting on
       ul.compare-list
@@ -407,8 +407,19 @@ block main
         +col("F4")
           +code("ProjectsModule.php", "F4")
             :esc
+              final class TaskRules
+              {
+                  public static function list(mixed $value, ValidationContextInterface $context): array
+                  {
+                      return is_array($value) && array_is_list($value)
+                          ? $value
+                          : throw (new ValidationFailedException('Supply a list of tasks.'))->withContext($context);
+                  }
+              }
+
               Route::post('/projects/{projectUUID:uuid4}/tasks.json', fn(
                   string $projectUUID,
+                  #[Custom([TaskRules::class, 'list'])]
                   #[ArrayOf(new ArrayKeys([
                       'title' => [
                           new Trim(), new IsNotEmpty(),
@@ -433,14 +444,14 @@ block main
                   'field' => $exception->getContext()->getPathAsString(),
                   'error' => $exception->getMessage(),
               ]));
-          p.compare-note One attribute tree with the same classes as scalar parameters, so the IDE completes and checks them. Limits come from typed <code>Config</code> constants. The handler gets cleaned, cast values (<code>"90"</code> becomes <code>90</code>) with unlisted keys dropped. Failures, including a missing <code>dueOn</code>, carry a path such as <code>tasks[1][minutes]</code>. <code>CastBool</code> cleans rather than rejects, so a missing <code>isPublic</code> becomes <code>false</code>.
+          p.compare-note One attribute tree with the same classes as scalar parameters, so the IDE completes and checks them. <code>ArrayOf</code> cleans rather than rejects: it turns a non-array into <code>[]</code> and keeps object keys. The <code>Custom</code> check runs first and returns a 422 for anything but a JSON list. Limits come from typed <code>Config</code> constants. The handler gets cleaned, cast values (<code>"90"</code> becomes <code>90</code>) with unlisted keys dropped. Failures, including a missing <code>dueOn</code>, carry a path such as <code>tasks[1][minutes]</code>. <code>CastBool</code> cleans rather than rejects, so a missing <code>isPublic</code> becomes <code>false</code>.
         +col("Laravel")
           +code("routes/web.php", "Laravel")
             :esc
               Route::post('/projects/{project}/tasks.json',
                   function (Request $request, Project $project) {
                       $tasks = $request->validate([
-                          'tasks' => 'array',
+                          'tasks' => 'list',
                           'tasks.*.title' => 'required|string|max:'
                               . config('tasks.title_length'),
                           'tasks.*.minutes' => 'required|integer|between:1,'
