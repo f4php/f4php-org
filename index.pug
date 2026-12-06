@@ -4,6 +4,52 @@ block vars
   - var title = "f4php | PHP libraries and practical recipes"
   - var description = "Build dynamic PHP sites with f4php. Explore practical recipes for F4 routes, f4php/db queries, Relentity, and Vue, from Basic to Sophisticated."
   - var current = 'overview'
+  -
+    var c = s => `<code>${s}</code>`
+    var columns = ['Method', 'Description']
+    var api = [
+      {"id": "routes", "title": "Routes, middleware and exceptions",
+       "note": `App-wide: a route or group declares its own with the same names on ${c('Route')} and ${c('RouteGroup')}.`,
+       "rows": [
+        ["addRoute($routeOrPath, $handler = null)", `adds a ${c('Route')}, or a path such as ${c("'GET /projects'")} with its handler; returns the route`],
+        ["addRouteGroup($routeGroup)", `adds a ${c('RouteGroup')} with its routes; returns the group`],
+        ["before($handler)", "sets the request middleware that runs before every route; once per app"],
+        ["after($handler)", "sets the response middleware that runs after every route; once per app"],
+        ["setRequestHandler($handler)", `the same as ${c('before()')}`],
+        ["setResponseHandler($handler)", `the same as ${c('after()')}`],
+        ["on($exceptionClassName, $handler)", `handles an exception class, after the route’s and the group’s own handlers; one handler per class`],
+        ["addExceptionHandler($exceptionClassName, $handler)", `the same as ${c('on()')}`],
+        ["getMatchingRoute()", `the route that matches the current request, or ${c('null')}`],
+        ["getMatchingRouteGroup()", `the group of that route, or ${c('null')}`],
+        ["getRouter()", "the router"],
+        ["setRouter($router)", `replaces it with another ${c('RouterInterface')}`],
+      ]},
+      {"id": "request", "title": "Request and response",
+       "note": `A module’s constructor runs after both exist, and after the format is chosen from the URL extension.`,
+       "rows": [
+        ["getRequest()", "the current request"],
+        ["getResponse()", "the current response"],
+        ["setRequest($request)", "replaces the current request"],
+        ["setResponse($response)", "replaces the current response"],
+        ["getResponseFormat()", `the response’s format as a MIME type, such as ${c("'text/html'")} or ${c("'application/json'")}`],
+        ["setResponseFormat($format)", `changes the format and the emitter that renders it; it must be in ${c('Config::RESPONSE_EMITTERS')}`],
+        ["getTemplate($format = null)", `the template of the current response for a format, the current one by default`],
+        ["setTemplate($template, $format = null)", "sets that template"],
+        ["emit($response, $request = null)", "renders a response with the emitter of the current format; the core calls it, and it returns whether it succeeded"],
+      ]},
+      {"id": "services", "title": "Services and hooks",
+       "rows": [
+        ["getLocalizer()", "the localizer, which holds the negotiated locale and translates"],
+        ["setLocalizer($localizer)", `replaces it with another ${c('LocalizerInterface')}`],
+        ["getSessionManager()", "the session manager"],
+        ["setSessionManager($sessionManager)", `replaces it with another ${c('SessionManagerInterface')}`],
+        ["getDebugger()", `the debugger, which exists only with ${c('Config::DEBUG_MODE')}`],
+        ["setDebugger($debugger)", `replaces it with another ${c('DebuggerInterface')}`],
+        ["log($value, $description = null)", "adds a value to the debugger’s log; does nothing outside debug mode"],
+        ["setTimezone($timezone)", `sets PHP’s default timezone, which starts as ${c('Config::TIMEZONE')}`],
+        ["addHook($hookName, $callback)", `calls ${c('$callback($context)')} at a ${c('HookManager')} hook, such as ${c('HookManager::AFTER_SQL_SUBMIT')}; ${c("$context['f4']")} is this API`],
+      ]},
+    ].map(g => ({...g, columns}))
 
 block main
   main#main
@@ -142,6 +188,15 @@ block main
                   p!= r.description
           p.visually-hidden(role="status" data-filter-status)
           p.filter-status(data-filter-empty hidden) No matching recipes. Try a package or technique, such as SQL or routing.
+    section.wrap.api#api(aria-labelledby="api-title")
+      header.api-head
+        span.eyebrow API reference
+        h2#api-title The core API
+        p Every method of <code>CoreApiInterface</code>, the <code>$f4</code> object that each module receives in its constructor, as <code>CoreApiInterface &$f4</code>. Hook callbacks find the same object in <code>$context['f4']</code>. The query builder and Relentity have API references of their own, for <a href="https://db.f4php.org/#api">DB</a> and <a href="https://relentity.f4php.org/#api">Relentity</a>.
+      .api-groups
+        each g in api
+          +apiGroup(g)
+      p.api-footnote Each method’s arguments are declared in <a href="https://github.com/f4php/framework/blob/main/src/F4/Core/CoreApiInterface.php">CoreApiInterface.php</a>. See <a href="recipes/modules/">Register an application module</a> for how a module uses them.
     section.wrap.lower-section#get-started(aria-labelledby="start-title")
       div
         h2#start-title Get started
