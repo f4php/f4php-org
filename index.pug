@@ -77,7 +77,7 @@ block main
                 $projects = Projects::fetch()->with('manager')->asTable();
           .editor-caption
             a(href="recipes/relations/#advanced") Load relations
-            span PHP
+            a(href="recipes/with-relations/") Include them on demand
         .editor-pane#projects-template-preview(hidden)
           pre(tabindex="0")
             code
