@@ -137,11 +137,11 @@ export default defineConfig({
           fileName: 'llms.txt',
           source: [
             '# f4php',
-            '> PHP libraries for web applications: the F4 framework (routes, modules, validation, Pug templates, Vite), f4php/db (a PostgreSQL query builder) and Relentity (entities and relations on top of f4php/db). Each recipe below is plain Markdown with examples from Basic to Sophisticated, some up to Extreme, built from the same source as its HTML page.',
-            'Source code: https://github.com/f4php/f4 (starter app), https://github.com/f4php/framework, https://github.com/f4php/db, https://github.com/f4php/relentity',
+            '> PHP libraries for web applications: the F4 framework (routes, modules, validation, Pug templates, Vite), f4php/db (a PostgreSQL query builder), Relentity (entities and relations on top of f4php/db) and Pechkin (Telegram bots for F4 apps). Each recipe below is plain Markdown with examples from Basic to Sophisticated, some up to Extreme, built from the same source as its HTML page.',
+            'Source code: https://github.com/f4php/f4 (starter app), https://github.com/f4php/framework, https://github.com/f4php/db, https://github.com/f4php/relentity, https://github.com/f4php/pechkin',
             `## API reference\n\n- [F4 core API reference](${siteUrl}api.md): every method of CoreApiInterface, the $f4 object a module receives, with what it does`,
             ...sections,
-            `## Optional\n\n- [f4php overview](${siteUrl}): the packages, how to get started, and the core API reference, as HTML\n- [F4 compared with Laravel and Symfony](${siteUrl}compare/): the recipe tasks side by side in three frameworks, as HTML\n- [DB recipes](https://db.f4php.org/llms.txt): the f4php/db query builder on its own: statements, conditions, placeholders and connections\n- [Relentity recipes](https://relentity.f4php.org/llms.txt): Relentity on its own: entities, relations on request, statements and their SQL`,
+            `## Optional\n\n- [f4php overview](${siteUrl}): the packages, how to get started, and the core API reference, as HTML\n- [F4 compared with Laravel and Symfony](${siteUrl}compare/): the recipe tasks side by side in three frameworks, as HTML\n- [DB recipes](https://db.f4php.org/llms.txt): the f4php/db query builder on its own: statements, conditions, placeholders and connections\n- [Relentity recipes](https://relentity.f4php.org/llms.txt): Relentity on its own: entities, relations on request, statements and their SQL\n- [Pechkin recipes](https://pechkin.f4php.org/llms.txt): Telegram bots in F4 apps: handlers, webhooks and the typed Bot API client`,
           ].join('\n\n') + '\n',
         });
       },
