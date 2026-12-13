@@ -15,11 +15,11 @@ block prerequisites
 block content
   +section("execution-order")
     ol
-      li App-wide <code>$f4-&gt;before()</code> runs after the first route match. F4 matches again after this callback so a replacement request can change the match.
+      li App-wide <code>$f4-&gt;before()</code> runs after the first route match. F4 matches again after this callback so a replacement request can change the match. A returned response stops the request before routing.
       li The matching group’s <code>before()</code> runs.
-      li F4 extracts route parameters and <a href="../attribute-validation/">applies validation attributes</a>, then runs the route’s <code>before()</code>. Returning a replacement request here triggers validation again.
+      li F4 extracts route parameters and runs the route’s <code>before()</code>. Then it <a href="../attribute-validation/">applies validation attributes</a> once, to the replacement request if the callback returned one.
       li The route handler runs, followed by <a href="../after-middleware/#execution-order">after middleware</a> on the normal response path.
-    p A before callback receives <code>($request, $response, $context)</code>. The context is the group for group middleware and the route for route middleware. App-wide middleware receives the initial route or <code>null</code>.
+    p A before callback receives <code>($request, $response, $context)</code>. The context is the group for group middleware and the route for route middleware. App-wide middleware receives the initial route or <code>null</code>. A callback at any scope can return a response to <a href="../short-circuit/">stop the request early</a>.
   +section("basic")
     p Attach a check to a single route. This endpoint lists drafts for staff authorized to manage every project. The app’s sign-in flow stores that permission in the session.
     +code("ProjectsModule.php · imports and route declaration")
@@ -36,7 +36,7 @@ block content
                 throw new HttpException('Forbidden', 403);
             }
         });
-    p A <code>void</code> callback lets the request continue. To read validated input here, accept the request argument and use <code>getValidatedParameter()</code>. A route-level callback can also return an F4 response to skip its handler and its own <code>after()</code>.
+    p A <code>void</code> callback lets the request continue. The callback runs before validation, so read raw input from the request argument with <code>getParameter()</code>. To answer with a specific body or a redirect instead of an exception, <a href="../short-circuit/#basic">return a response</a>.
   +section("advanced")
     p When every route in a <a href="../route-groups/#sophisticated">staff group</a> needs the same check, register it on that group. The check runs before route-level validation and middleware and can protect several endpoints in the module.
     +code("ProjectsModule.php · attach before registering the group")
@@ -48,7 +48,7 @@ block content
                 throw new HttpException('Forbidden', 403);
             }
         });
-    p If the group already has a before callback, add the check to it. Group and app callbacks can return a replacement request. To stop dispatch at those scopes, throw an exception and handle it with <a href="../exception-handlers/">on()</a> when you need a custom response.
+    p If the group already has a before callback, add the check to it. Group and app callbacks can return a replacement request. To stop the request with a custom response, <a href="../short-circuit/#advanced">return the response</a>. The group’s routes, its handlers, and its own <code>after()</code> are skipped.
   +section("sophisticated")
     p Register an app-wide check on the shared <code>$f4</code> API. This example reads a maintenance flag from <a href="../configuration/">immutable application configuration</a> before any route handler can run.
     +code("Active F4\\Config class · maintenance flag")

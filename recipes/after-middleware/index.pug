@@ -16,7 +16,7 @@ block content
   +section("execution-order")
     p After the handler returns, the response flows from route <code>after()</code> through group <code>after()</code> to app-wide <code>$f4-&gt;after()</code>. The response emitter runs later. <a href="../before-middleware/#execution-order">Before middleware</a> runs from the app toward the route.
     p An after callback receives <code>($response, $request, $context)</code>. The context is the group at group scope, the route at route scope, and the final matched route or <code>null</code> at app scope. Return the updated response when using methods such as <code>withHeader()</code>, which return a new instance.
-    p An early response returned by route <code>before()</code> skips the route’s <code>after()</code>. An exception skips the remaining after callbacks in the scope it exits. If an <a href="../exception-handlers/">exception handler</a> handles it, outer after callbacks may still run.
+    p A response returned by <code>before()</code> <a href="../short-circuit/">stops the request</a> and skips the <code>after()</code> of that scope. The <code>after()</code> callbacks of outer scopes still run. An exception skips the remaining after callbacks in the scope it exits. If an <a href="../exception-handlers/">exception handler</a> handles it, outer after callbacks may still run.
   +section("basic")
     p Give a public project listing a short cache lifetime when every caller can receive the same published data. The handler builds the result and the after callback sets its HTTP header.
     +code("ProjectsModule.php · imports and route declaration")

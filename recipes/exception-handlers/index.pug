@@ -74,7 +74,7 @@ block content
             ): ResponseInterface => $response->withRedirect('/login'));
 
         $f4->addRouteGroup($staff);
-    p This example assumes sessions are enabled and a public <code>/login</code> route sets <code>userUUID</code> at sign-in. Keep that route outside the protected group so guests can reach it. Apply any additional project permissions after sign-in.
+    p This example assumes sessions are enabled and a public <code>/login</code> route sets <code>userUUID</code> at sign-in. Keep that route outside the protected group so guests can reach it. Apply any additional project permissions after sign-in. If the group only needs to redirect, <a href="../short-circuit/#advanced">return the redirect from <code>before()</code></a> without an exception class.
   +section("sophisticated")
     p Register a known failure with <code>$f4-&gt;on()</code> for routes that let it bubble up. In this example the project service raises an application exception when it is temporarily unavailable.
     +code("src/App/Projects/ProjectServiceUnavailable.php")

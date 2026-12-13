@@ -74,7 +74,7 @@ block content
             )
             ->setTemplate('projects/index.pug');
     p Here <code>$account</code> is the current account supplied by the app. Keep row-level scoping in the query when access is limited to one account.
-    p Validation attributes run before the route’s <code>before()</code>. If you add an attribute that rejects input, such as <code>IsInt</code>, a caller without access gets a validation error instead of a 403. To check access first, put the check on a <a href="../route-groups/#sophisticated">route group</a>, whose <code>before()</code> runs before validation.
+    p The route’s <code>before()</code> runs before validation attributes. If you add an attribute that rejects input, such as <code>IsInt</code>, a caller without access still gets a 403 rather than a validation error.
   +section("extreme")
     p The workspace exposes the same project lookup over HTML, JSON, and plain text. Give each format its own declaration so the HTML route can choose a template and the text route can require export permission and write its response body. All three register the same route-level <code>on()</code> handler for a missing project.
     +code("WorkspaceModule.php · route declarations")

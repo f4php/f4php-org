@@ -77,6 +77,13 @@
     "keywords": "after middleware response order HTTP headers response metadata cache-control private no-store route group module 404"
   },
   {
+    "slug": "short-circuit",
+    "title": "Stop a request early from before()",
+    "package": "F4 Framework",
+    "description": "Return a response from <code>before()</code> to answer without running the handler: reject an API caller, redirect a guest, or close the app for maintenance.",
+    "keywords": "short circuit short-circuit early response early return before middleware stop request skip handler reject deny 401 403 503 redirect login sign-in guest maintenance mode Retry-After withRedirect route group app"
+  },
+  {
     "slug": "exception-handlers",
     "title": "Handle exceptions with on()",
     "package": "F4 Framework",

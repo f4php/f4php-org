@@ -15,7 +15,7 @@ block prerequisites
 
 block content
   +section("basic")
-    p Place filters next to the named handler argument. F4 merges parsed body, query, and path parameters in that order, so a path capture wins when names overlap. Attributes run in declaration order before route-level <code>before()</code> and the handler.
+    p Place filters next to the named handler argument. F4 merges parsed body, query, and path parameters in that order, so a path capture wins when names overlap. Attributes run in declaration order after route-level <code>before()</code>, immediately before the handler.
     +code("ProjectsModule.php · imports and route declaration")
       :esc
         use F4\Core\Route;

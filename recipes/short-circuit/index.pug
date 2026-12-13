@@ -1,0 +1,123 @@
+extends /templates/layouts/recipe.pug
+
+block vars
+  -
+    var sections = [
+      {"id": "what-runs", "toc": "What still runs", "title": "What still runs", "headingId": "what-runs-title"},
+      {"id": "basic", "level": "Basic", "title": "Reject one route with a JSON error"},
+      {"id": "advanced", "level": "Advanced", "title": "Redirect guests away from a group"},
+      {"id": "sophisticated", "level": "Sophisticated", "title": "Answer every request during maintenance"},
+    ]
+
+block prerequisites
+  | Register routes, groups, and app-wide middleware in the <a href="../modules/#basic">module constructor</a>, where F4 provides <code>$f4</code>. <a href="../before-middleware/">Before middleware</a> explains where each callback runs.
+
+block content
+  +section("what-runs")
+    p What a before callback returns decides what happens next:
+    ul
+      li <code>null</code>, or nothing: the request continues unchanged.
+      li A request: it replaces the current request for everything inside that scope.
+      li A response: it replaces the current response and stops the request at that scope.
+    table.recipe-reference(aria-labelledby="what-runs-title")
+      thead
+        tr
+          th(scope="col") <code>before()</code> returns a response at
+          th(scope="col") Skipped
+          th(scope="col") Still runs
+      tbody
+        tr
+          th(scope="row") Route
+          td Validation attributes, the handler, route <code>after()</code>
+          td Group and app <code>after()</code>
+        tr
+          th(scope="row") Group
+          td The route, its handler, group <code>after()</code>
+          td App <code>after()</code>
+        tr
+          th(scope="row") App
+          td Routing, the group, the route, its handler, app <code>after()</code>
+          td Nothing
+    p Returning the <code>$response</code> argument stops the request even if you did not change it. An arrow function such as <code>fn($request, $response) =&gt; $response</code> stops every request. Return <code>null</code> to let the request continue.
+    p Build the early response from the <code>$response</code> argument, not with <code>new Response()</code>. It already carries the negotiated response format and, at route and group scope, the route’s template.
+  +section("basic")
+    p Reject a caller without permission and give a JSON client a specific error body. Return the response from the route’s before callback. The handler and its query never run.
+    +code("ProjectsModule.php · imports and route declaration")
+      :esc
+        use F4\Core\{RequestInterface, ResponseInterface, Route};
+
+        $route = Route::get('/projects/drafts.json', fn(): array => Projects::fetch(['projectUUID', 'code'])
+            ->matching(['isPublic' => false])
+            ->limitedTo(20)
+            ->asTable()
+        )->before(function (RequestInterface $request, ResponseInterface $response) use ($f4): ?ResponseInterface {
+            if ($f4->getSessionManager()->get('canManageProjects') !== true) {
+                return $response
+                    ->withStatus(403)
+                    ->setData(['error' => 'You cannot see draft projects']);
+            }
+            return null;
+        });
+    p <code>withStatus()</code> returns a new response and <code>setData()</code> sets its JSON body. To use F4’s standard error body, throw <code>HttpException('Forbidden', 403)</code> instead. A thrown exception skips the group and app <code>after()</code> callbacks unless an <a href="../exception-handlers/">exception handler</a> handles it. A returned response still gets the group’s and app’s headers.
+    p A route’s before callback runs before validation attributes. A rejected caller sees neither validator errors nor the result of a database check inside a validator. Read raw input in the callback with <code>$request-&gt;getParameter('name')</code>. Validated values are available only in the handler.
+  +section("advanced")
+    p Send guests to the sign-in page before any route in a staff group runs. A redirect has a <code>Location</code> header, so F4 does not render a template body.
+    +code("ProjectsModule.php · imports and group registration")
+      :esc
+        use F4\Core\{RequestInterface, ResponseInterface, Route, RouteGroup};
+
+        $staff = RouteGroup::fromRoutes(
+            Route::get('/overview.html', fn(): array => ['title' => 'Staff projects'])
+                ->setTemplate('projects/index.pug'),
+        )
+            ->setPathPrefix('/projects/staff')
+            ->before(fn(RequestInterface $request, ResponseInterface $response): ?ResponseInterface =>
+                $f4->getSessionManager()->get('userUUID') ? null : $response->withRedirect('/login')
+            );
+
+        $f4->addRouteGroup($staff);
+    p This example assumes sessions are enabled and a public <code>/login</code> route sets <code>userUUID</code> at sign-in. Keep that route outside the group so guests can reach it. The arrow function captures <code>$f4</code> automatically.
+    p The group’s own <code>after()</code> is skipped, but <code>$f4-&gt;after()</code> still runs, so app-wide headers apply to the redirect. This replaces <a href="../exception-handlers/#advanced">throwing and catching a sign-in exception</a> when the group only needs to redirect.
+  +section("sophisticated")
+    p Answer every request with 503 while the site is in maintenance, including URLs that match no route. Return the response from the app-wide before callback.
+    +code("Active F4\\Config class · maintenance flag")
+      :esc
+        public const bool MAINTENANCE_MODE = false;
+    +code("App module · imports and constructor registration")
+      :esc
+        use F4\Config;
+        use F4\Core\{RequestInterface, ResponseInterface};
+
+        $f4->before(function (RequestInterface $request, ResponseInterface $response): ?ResponseInterface {
+            if (!Config::MAINTENANCE_MODE) {
+                return null;
+            }
+
+            $response = $response
+                ->withStatus(503)
+                ->withHeader('Retry-After', '600')
+                ->withHeader('Cache-Control', 'no-store');
+
+            return match ($response->getResponseFormat()) {
+                'text/html' => $response->setTemplate('maintenance.pug'),
+                default => $response->setData(['error' => 'Down for maintenance']),
+            };
+        });
+    +code("templates/maintenance.pug")
+      :esc
+        h1 Down for maintenance
+        p We will be back shortly.
+    p F4 stops before routing, so no route template is set yet and the HTML branch sets its own template. App-wide <code>after()</code> does not run for this response. Set any headers it would normally add, such as security headers, in the same callback.
+    p The app has one before callback. If it already has one, add the maintenance check at its start. Register it in one module only.
+
+block references
+  li
+    a(href="https://github.com/f4php/framework#middleware") Middleware in the F4 README
+  li
+    a(href="https://github.com/f4php/framework/blob/main/src/F4/Core/Router.php") Router and app-wide middleware
+  li
+    a(href="../before-middleware/") Before middleware
+  li
+    a(href="../after-middleware/") After middleware
+  li
+    a(href="../exception-handlers/") Exception handlers
