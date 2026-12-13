@@ -4,6 +4,7 @@ block vars
   -
     var sections = [
       {"id": "execution-order", "toc": "Execution order", "title": "Execution order"},
+      {"id": "input", "toc": "Reading input", "title": "What input a before callback can read", "nav": true},
       {"id": "basic", "level": "Basic", "title": "Guard one route"},
       {"id": "advanced", "level": "Advanced", "title": "Guard a group of routes"},
       {"id": "sophisticated", "level": "Sophisticated", "title": "Check an app-wide setting from a module"},
@@ -20,6 +21,12 @@ block content
       li F4 extracts route parameters and runs the route’s <code>before()</code>. Then it <a href="../attribute-validation/">applies validation attributes</a> once, to the replacement request if the callback returned one.
       li The route handler runs, followed by <a href="../after-middleware/#execution-order">after middleware</a> on the normal response path.
     p A before callback receives <code>($request, $response, $context)</code>. The context is the group for group middleware and the route for route middleware. App-wide middleware receives the initial route or <code>null</code>. A callback at any scope can return a response to <a href="../short-circuit/">stop the request early</a>.
+  +section("input")
+    p Validation attributes run after the route’s <code>before()</code>, immediately before the handler. No before callback can read validated values. <code>getValidatedParameter()</code> returns <code>null</code> and <code>getValidatedParameters()</code> returns an empty array until the handler runs.
+    ul
+      li In a route’s <code>before()</code>, <code>getParameter()</code> and <code>getParameters()</code> hold the body, query, and path parameters, merged in that order. Path types such as <code>{projectUUID:uuid4}</code> or <code>{id:int}</code> are already applied.
+      li In a group or app <code>before()</code>, the request holds only query and body parameters. Path parameters are not extracted yet.
+    p Raw values are not cast, filtered, or sanitized. A string arrives without <code>FILTER_SANITIZE_FULL_SPECIAL_CHARS</code>, and a missing value is <code>null</code>. Check a value’s type before you use it. If a check needs an ID from the URL, give it a path type so the route matches only well-formed IDs. If a check needs fully validated input, make it in the handler.
   +section("basic")
     p Attach a check to a single route. This endpoint lists drafts for staff authorized to manage every project. The app’s sign-in flow stores that permission in the session.
     +code("ProjectsModule.php · imports and route declaration")
@@ -36,7 +43,7 @@ block content
                 throw new HttpException('Forbidden', 403);
             }
         });
-    p A <code>void</code> callback lets the request continue. The callback runs before validation, so read raw input from the request argument with <code>getParameter()</code>. To answer with a specific body or a redirect instead of an exception, <a href="../short-circuit/#basic">return a response</a>.
+    p A <code>void</code> callback lets the request continue. The callback runs before validation, so it can <a href="#input">read only raw input</a>. To answer with a specific body or a redirect instead of an exception, <a href="../short-circuit/#basic">return a response</a>.
   +section("advanced")
     p When every route in a <a href="../route-groups/#sophisticated">staff group</a> needs the same check, register it on that group. The check runs before route-level validation and middleware and can protect several endpoints in the module.
     +code("ProjectsModule.php · attach before registering the group")

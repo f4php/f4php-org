@@ -59,7 +59,7 @@ block content
             return null;
         });
     p <code>withStatus()</code> returns a new response and <code>setData()</code> sets its JSON body. To use F4’s standard error body, throw <code>HttpException('Forbidden', 403)</code> instead. A thrown exception skips the group and app <code>after()</code> callbacks unless an <a href="../exception-handlers/">exception handler</a> handles it. A returned response still gets the group’s and app’s headers.
-    p A route’s before callback runs before validation attributes. A rejected caller sees neither validator errors nor the result of a database check inside a validator. Read raw input in the callback with <code>$request-&gt;getParameter('name')</code>. Validated values are available only in the handler.
+    p A route’s before callback runs before validation attributes. A rejected caller sees neither validator errors nor the result of a database check inside a validator. The callback can <a href="../before-middleware/#input">read only raw input</a>. Validated values are available only in the handler.
   +section("advanced")
     p Send guests to the sign-in page before any route in a staff group runs. A redirect has a <code>Location</code> header, so F4 does not render a template body.
     +code("ProjectsModule.php · imports and group registration")
